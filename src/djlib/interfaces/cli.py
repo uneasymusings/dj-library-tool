@@ -58,6 +58,8 @@ EPILOG = (
 ORDER = [
     *("init", "scan", "set", "identify", "status", "doctor"),
     *("library", "crates", "crate", "playlist", "requests", "rip", "shop", "shazam", "ui"),
+    *("rules", "edits", "inbox", "b2b"),
+    "gig",
     "rekordbox",
     "usb",
     *("use", "roots", "upgrade"),
@@ -1409,9 +1411,17 @@ from djlib.interfaces.rip_cli import register_rip  # noqa: E402
 
 register_rip(app, client, emit, handled, panel=LIBRARY)
 
+from djlib.interfaces.gig_cli import register_gig  # noqa: E402
+from djlib.interfaces.inbox_cli import register_inbox  # noqa: E402
 from djlib.interfaces.prep_cli import register_prep  # noqa: E402
+from djlib.interfaces.rule_cli import register_rules  # noqa: E402
+from djlib.interfaces.shortlist_cli import register_shortlists  # noqa: E402
 
 register_prep(app, client, emit, handled, LIBRARY, DELIVER)
+register_gig(app, client, emit, handled, DELIVER)
+register_rules(app, client, emit, handled, LIBRARY)
+register_inbox(app, client, emit, handled, LIBRARY)
+register_shortlists(app, client, emit, handled, LIBRARY)
 
 for group in app.registered_groups:
     if group.name in DEFAULT_COMMANDS:

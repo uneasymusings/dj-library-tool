@@ -58,7 +58,7 @@ def order_value(track, field):
     return search_fold(track[field])
 
 
-def selection(session, rules):
+def selection(session, rules, *, pins=(), excludes=()):
     statement = (
         select(Recording, AssetRevision, RecordingAnnotation.annotations)
         .join(Asset, Asset.recording_id == Recording.id)
@@ -74,6 +74,12 @@ def selection(session, rules):
         )
     )
     known, unknown, selected = [], [], set()
+    pinned, pin_ids, excluded = {}, set(pins), set(excludes)
+    if len(pin_ids) != len(pins) or len(pins) > rules.limit or pin_ids & excluded:
+        raise AppError(
+            "PLAYLIST_RULE_INVALID",
+            "Pins must be unique, within the track limit and outside the exclusions.",
+        )
     missing_bpm, known_bpm = set(), set()
     for recording, revision, annotations in session.execute(statement):
         annotations = annotations or {}
@@ -84,12 +90,19 @@ def selection(session, rules):
             missing_bpm.add(recording.id)
         else:
             known_bpm.add(recording.id)
-        if recording.id in selected or not matches(
-            rules,
-            recording.artist,
-            dj,
-            embedded.get("genres", []) if genres is None else genres,
-            annotations.get("tags") or [],
+        pin = revision.id in pin_ids
+        if revision.id in excluded or (
+            not pin
+            and (
+                recording.id in selected
+                or not matches(
+                    rules,
+                    recording.artist,
+                    dj,
+                    embedded.get("genres", []) if genres is None else genres,
+                    annotations.get("tags") or [],
+                )
+            )
         ):
             continue
         selected.add(recording.id)
@@ -101,9 +114,21 @@ def selection(session, rules):
             "version": recording.version,
             "dj": dj,
         }
-        (unknown if order_value(track, rules.sort_by) is None else known).append(track)
+        if pin:
+            pinned[revision.id] = track
+        else:
+            (unknown if order_value(track, rules.sort_by) is None else known).append(track)
+    pinned_recordings = {track["recording_id"] for track in pinned.values()}
+    if len(pinned) != len(pins) or len(pinned_recordings) != len(pins):
+        raise AppError(
+            "PIN_UNAVAILABLE",
+            "Every pinned file needs a catalog location and a distinct recording.",
+        )
     known.sort(key=lambda track: order_value(track, rules.sort_by), reverse=rules.descending)
-    tracks = (known + unknown)[: rules.limit]
+    tracks = [pinned[ref] for ref in pins] + [
+        row for row in known + unknown if row["recording_id"] not in pinned_recordings
+    ]
+    tracks = tracks[: rules.limit]
     return {
         "rules": rules.model_dump(exclude_none=True),
         "tracks": tracks,

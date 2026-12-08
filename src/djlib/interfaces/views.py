@@ -4115,6 +4115,113 @@ def usb_transfer_view(term, result):
         )
 
 
+@view("edits log")
+def edit_history(term, result):
+    if "gigs" not in result:
+        return generic(term, result)
+    studio_header(term, "Edit history", result["track"], result["sha256"][:12])
+    if not result["gigs"]:
+        note(term, "This file has no frozen gigs yet.")
+    for gig in result["gigs"]:
+        term.out.print(Text(f"{gig['date']} · {gig['venue']} · {gig['gig']}", style="heading"))
+        if gig["label_plays"] is not None:
+            term.out.print(Text(f"{gig['label_plays']} matched history entries"))
+        if gig["pair_verified_at_last_check"] is not None:
+            term.out.print(
+                Text(
+                    "USB pair verified at last check"
+                    if gig["pair_verified_at_last_check"]
+                    else "USB pair needs review"
+                )
+            )
+        for booth_note in gig["booth_notes"]:
+            term.out.print(Text(booth_note))
+
+
+@view("gig history")
+def played_history(term, result):
+    if "played" not in result:
+        return generic(term, result)
+    rows = result["played"]
+    studio_header(
+        term,
+        "Play history",
+        f"{len(rows)} plays",
+        f"{len(result['packed_without_history_match'])} packed tracks without a match",
+    )
+    for row in rows:
+        term.out.print(Text(f"{row['position']}. {row['label']} · {humanize(row['match'])}"))
+    for warning in result.get("warnings", []):
+        term.out.print(Text(warning, style="warn"))
+    if result["packed_without_history_match"]:
+        term.out.print(Text("Packed without a history match", style="heading"))
+        for row in result["packed_without_history_match"]:
+            term.out.print(Text(row["label"]))
+
+
+@view("gig check")
+def pair_report(term, result):
+    if "main" not in result:
+        return generic(term, result)
+    inventory = result["mode"] == "inventory"
+    verdict = (
+        "Size inventory"
+        if inventory
+        else "Both playlists verified"
+        if result["pair_verified"]
+        else "Needs review"
+    )
+    studio_header(term, result["gig"], verdict, result["deck"])
+    for role in ("main", "backup"):
+        side = result[role]
+        term.out.print(Text(f"{role.title()} · {side['volume']}", style="heading"))
+        detail = side.get("message") or humanize(side["status"])
+        if "expected" in side:
+            count = side.get("size_candidates" if inventory else "found", 0)
+            basis = "size candidates" if inventory else "tracks matched"
+            detail += f" · {count}/{side['expected']} {basis}"
+        term.out.print(Text(detail))
+        for blocker in side.get("blockers", []):
+            term.out.print(Text(humanize(blocker), style="warn"))
+    for issue in result["deck_issues"]:
+        term.out.print(Text(issue["track"] + " · " + ", ".join(issue["issues"]), style="warn"))
+    for row in result.get("differences", []):
+        term.out.print(
+            Text(f"{row['position']}. {row['track']} · main {row['main']} · backup {row['backup']}")
+        )
+    if result.get("changed_volumes"):
+        term.out.print(
+            Text("Different volume since last full check · " + ", ".join(result["changed_volumes"]))
+        )
+    if inventory:
+        note(term, "Run again without --quick to verify playlist order and audio bytes.")
+
+
+@view("b2b compare")
+def shortlist_report(term, result):
+    if "shared_files" not in result:
+        return generic(term, result)
+    from djlib.application.gig_book import title
+
+    studio_header(term, "B2B", result["mine"], result["theirs"])
+    for section, heading in (
+        ("shared_files", "Shared handoff tracks"),
+        ("same_labels_other_files", "Same labels on different files"),
+        ("alternate_edits", "Other edits"),
+        ("only_mine", "Only in your shortlist"),
+        ("only_theirs", "Only in their shortlist"),
+    ):
+        rows = result[section]
+        term.out.print(Text(f"{heading} · {len(rows)}", style="heading"))
+        for row in rows:
+            mine = row.get("mine", row)
+            term.out.print(Text(f"{mine['position']}. {title(mine)}"))
+            for other in row.get("theirs", []):
+                term.out.print(
+                    Text(f"    Their #{other['position']} · {title(other)}", style="muted")
+                )
+
+
 # -- generic fallback --------------------------------------------------------------------------
 
 NOISE = frozenset(

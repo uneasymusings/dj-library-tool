@@ -36,12 +36,15 @@ class PlaylistPrompt(Contract):
     model: Label | None = None
 
 
+CrateName = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=300, pattern=r"^[^\x00-\x1f\x7f]+$"
+    ),
+]
+
+
 class SavePlaylist(Contract):
-    name: Annotated[
-        str,
-        StringConstraints(
-            strip_whitespace=True, min_length=1, max_length=300, pattern=r"^[^\x00-\x1f\x7f]+$"
-        ),
-    ]
+    name: CrateName
     rules: PlaylistRules
     preview_id: str = Field(pattern=r"^[0-9a-f]{64}$")

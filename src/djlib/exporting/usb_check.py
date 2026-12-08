@@ -42,7 +42,7 @@ def check_tracks(volume: Path, tracks: list[dict], *, on_progress=None) -> dict:
     return _check_tracks(volume, tracks, _sha256, on_progress)
 
 
-def _check_tracks(volume, tracks, hash_file, on_progress):
+def _check_tracks(volume, tracks, hash_file, on_progress, include_positions=False):
     contents = volume / "Contents"
     if not volume.is_dir():
         raise AppError("DEVICE_UNAVAILABLE", f"{volume.name} is not mounted; plug the USB back in.")
@@ -59,7 +59,7 @@ def _check_tracks(volume, tracks, hash_file, on_progress):
             except OSError:
                 continue
     hashes: dict[Path, str] = {}
-    found, missing = [], []
+    found, missing, positions = [], [], []
     if on_progress:
         on_progress(0, len(tracks))
     for position, track in enumerate(tracks, 1):
@@ -74,6 +74,7 @@ def _check_tracks(volume, tracks, hash_file, on_progress):
                 match = candidate
                 break
         if match is None:
+            positions.append(position)
             missing.append(track.get("label") or track["sha256"][:12])
         else:
             found.append(str(match))
@@ -84,6 +85,7 @@ def _check_tracks(volume, tracks, hash_file, on_progress):
         "expected": len(tracks),
         "found": len(found),
         "missing": missing[:20],
+        **({"unmatched_positions": positions} if include_positions else {}),
         "matched_by": "size_and_sha256",
         "device_written": False,
     }
@@ -158,7 +160,7 @@ def check_playlist(volume: Path, name: str, tracks: list[dict], *, on_progress=N
     return _check_playlist(volume, name, tracks, _sha256, on_progress)
 
 
-def _check_playlist(volume, name, tracks, hash_file, on_progress):
+def _check_playlist(volume, name, tracks, hash_file, on_progress, include_positions=False):
     from djlib.exporting import rekordbox_pdb
 
     try:
@@ -166,7 +168,7 @@ def _check_playlist(volume, name, tracks, hash_file, on_progress):
     except AppError:
         listed = None
     if listed is None:
-        result = _check_tracks(volume, tracks, hash_file, on_progress)
+        result = _check_tracks(volume, tracks, hash_file, on_progress, include_positions)
         return {
             **result,
             "playlist_on_device": False,
@@ -174,14 +176,18 @@ def _check_playlist(volume, name, tracks, hash_file, on_progress):
             "verified_by": "usb_file_hashes",
         }
     entries = listed["tracks"]
-    found, missing, analysis = 0, [], []
+    found, missing, analysis, positions = 0, [], [], []
     if on_progress:
         on_progress(0, len(tracks))
     for position, track in enumerate(tracks):
         entry = entries[position] if position < len(entries) else {}
         path = volume / (entry.get("file_path") or "").lstrip("/")
         matches = False
-        if entry.get("file_path") and path.is_file():
+        if (
+            entry.get("file_path")
+            and path.is_file()
+            and path.resolve().is_relative_to(volume.resolve())
+        ):
             try:
                 matches = (
                     path.stat().st_size == int(track.get("size_bytes") or -1)
@@ -196,6 +202,7 @@ def _check_playlist(volume, name, tracks, hash_file, on_progress):
                     {"position": position, "bpm": entry.get("bpm"), "key": entry.get("key")}
                 )
         else:
+            positions.append(position + 1)
             missing.append(track.get("label") or track["sha256"][:12])
         if on_progress:
             on_progress(position + 1, len(tracks))
@@ -208,6 +215,7 @@ def _check_playlist(volume, name, tracks, hash_file, on_progress):
         "device_entries": len(entries),
         "in_order": found == len(tracks) == len(entries),
         "same_name_playlists": listed["same_name_playlists"],
+        **({"unmatched_positions": positions} if include_positions else {}),
         "matched_by": "device_library_path_and_sha256",
         "verified_by": "device_library_and_file_hashes",
         "device_analysis": analysis,
@@ -215,7 +223,9 @@ def _check_playlist(volume, name, tracks, hash_file, on_progress):
     }
 
 
-def check_playlists(volume: Path, playlists: dict[str, list[dict]], *, on_progress=None) -> dict:
+def check_playlists(
+    volume: Path, playlists: dict[str, list[dict]], *, on_progress=None, include_positions=False
+) -> dict:
     """Check several playlists, reading shared audio once during this check only.
 
     Every playlist still checks exact entry order and file hashes. A changing library or
@@ -292,7 +302,9 @@ def check_playlists(volume: Path, playlists: dict[str, list[dict]], *, on_progre
             on_progress(completed + done, total)
 
     for name, tracks in playlists.items():
-        results[name] = _check_playlist(volume, name, tracks, hash_file, progress)
+        results[name] = _check_playlist(
+            volume, name, tracks, hash_file, progress, include_positions
+        )
         completed += len(tracks)
     if library_state(volume) != before:
         raise changed()

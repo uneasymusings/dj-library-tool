@@ -1,0 +1,75 @@
+# Gig prep
+
+These terminal workflows use the selected djlib workspace. Start with a scanned library. Supply `--workspace` to select another one. Each command supports `--help` and the global `--json` option.
+
+## Pick the edit
+
+Run `djlib edits search 'artist title'` to see file references, duration, tempo and key. Copy two references into the commands below in place of REF_A and REF_B.
+
+```bash
+djlib edits audition REF_A REF_B
+djlib edits choose REF_A REF_B --pick b --crate 'Friday shortlist' --save 'Friday final'
+```
+
+The audition opens two local players. **Intro** starts at the beginning, **Last 30 seconds** jumps to the ending and **Switch here** plays the other file at the same elapsed time. Native controls support scrubbing. Cue counts appear when saved rekordbox analysis is available. The page uses the browser’s audio codecs. Use `--no-open` to print its location.
+
+Choose `a`, `b` or `both`. Add `--remember` to remember the choice for this exact pair, or use it on its own with `--pick`. Omit `--pick` on a future choice to use that preference. A crate holds one revision of each recording. Different mixes cataloged as separate recordings can both enter the crate.
+
+## Keep a rule, freeze an edition
+
+```bash
+djlib rules set 'Warm-up' '20 house tracks from 118 to 126 BPM, sorted by BPM'
+djlib rules set 'Warm-up' --pin REF_A --exclude REF_B
+djlib rules review 'Warm-up'
+djlib rules freeze 'Warm-up' 'Friday warm-up'
+```
+
+Each review runs the rule against the current catalog. The first saved selection is its baseline. Later reviews show additions, removals and moves since the last freeze. Pins take the first slots in the order supplied. Repeat `--pin` or `--exclude` to replace that list. Use `--clear-pins` or `--clear-excludes` to empty it. Pass a new prompt to edit the rule. Use `--model` with an installed Ollama model for free-form interpretation.
+
+A freeze creates an ordinary crate that can follow the existing rekordbox export workflow. Supply the review’s `--preview-id` to require exactly that selection.
+
+## Check the main and backup USBs
+
+```bash
+djlib gig freeze 'Friday at Room 2' --crate 'Friday warm-up' --venue 'Room 2' --date 2026-12-11 --deck cdj-3000
+djlib gig check 'Friday at Room 2' "/Volumes/Main" "/Volumes/Backup" --quick
+djlib gig check 'Friday at Room 2' "/Volumes/Main" "/Volumes/Backup"
+djlib gig status 'Friday at Room 2'
+```
+
+Freeze records the ordered file fingerprints, crate, venue, date and deck. When the player displays a different playlist name, pass its exact name with `--playlist`. To recreate that edition later, use `djlib gig crate 'Friday at Room 2'`. Each USB needs its own rekordbox export.
+
+Quick inventory counts candidate file sizes. Full readback checks native playlist order, hashes the referenced audio and reports the positions that failed on either stick. An extra entry, ambiguous playlist name, incompatible audio, or unknown required volume detail keeps the result open for review. The full result includes the time of the check and whether the OS identified separate physical disks. The command exits with code 4 for incomplete full verification. Once a full check has run, omit both paths to recheck the saved pair.
+
+Profiles cover CDJ-2000NXS, CDJ-3000, XDJ-RX3 and OPUS-QUAD. Native order readback currently supports the classic Device Library. An OPUS-QUAD OneLibrary export therefore requires a player-side check. Filesystem and partition information depends on the OS. Hardware playback and cues need a booth check even when file readback passes. `gig status` can flag a changed volume or library timestamp. A new full check supplies fresh audio evidence.
+
+## Learn from the night
+
+```bash
+djlib gig history 'Friday at Room 2' friday-history.csv
+djlib gig rotation 'Room 2'
+djlib rules set 'Warm-up' --skip-played 'Friday at Room 2'
+djlib gig note 'Friday at Room 2' 'Try the quieter kick on the next bounce' --track REF_A
+djlib edits log REF_A
+```
+
+Import a CSV or tab-delimited export with artist and title columns, optionally a mix/version column, or an ordered Artist - Title tracklist. UTF-8 and BOM-marked UTF-16 are supported. Repeated plays retain their positions. Label matching connects a unique packed edit to a history row. Unmatched or ambiguous rows stay visible. Use `--replace` when correcting an imported history. Venue rotation counts plays and distinct gigs for each label. `--skip-played` adds the packed edits matched in that gig to the rule’s exclusions. The edit log keeps booth notes and USB check history attached to the selected file fingerprint.
+
+## Receive purchases and promos
+
+```bash
+djlib inbox add "$HOME/Music/Incoming"
+djlib inbox check
+djlib inbox watch --set 'Tracks to buy'
+```
+
+A saved set can serve as a wishlist, including a set created from Shazams. Each check indexes the registered folders, rechecks outstanding named tracks and reports newly satisfied requests by set. Use `inbox recent` to review newly indexed purchases and promos, including tracks outside your wishlists. Matching uses the catalog’s exact-version rules and local file verification. Watch runs while the terminal stays open. It checks on startup and polls for changed audio files. Stop with Ctrl+C. Use `inbox list` and `inbox remove` to manage folders.
+
+## Prepare a B2B
+
+```bash
+djlib b2b export 'My B2B shortlist' my-shortlist.json
+djlib b2b compare 'My B2B shortlist' partner-shortlist.json
+```
+
+Each DJ exports the chosen crate and sends the file to their partner. The file contains the crate name, ordered artist/title/version labels and SHA-256 fingerprints. The comparison shows shared files and their positions in both lists, same-label files with different fingerprints, alternate edits and each person’s unique tracks. This works between independent workspaces. Your local paths, audio, notes and the rest of your library stay private.

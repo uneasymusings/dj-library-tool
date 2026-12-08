@@ -62,7 +62,14 @@ def preview_playlist(body: PlaylistImport) -> dict:
         try:
             reader = csv.DictReader(io.StringIO(text), delimiter=delimiter, strict=True)
             headers = {_header(key): key for key in reader.fieldnames or []}
-            title = next((headers[k] for k in ("trackname", "title", "name") if k in headers), None)
+            title = next(
+                (
+                    headers[k]
+                    for k in ("trackname", "tracktitle", "title", "song", "songname", "name")
+                    if k in headers
+                ),
+                None,
+            )
             artist = next(
                 (
                     headers[k]

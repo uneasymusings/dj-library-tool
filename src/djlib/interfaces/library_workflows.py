@@ -34,8 +34,29 @@ from djlib.domain.request_contracts import (
 
 
 def register_http(app, application, envelope):
-    from djlib.application import smart_playlists
+    from djlib.application import prep_catalog, smart_playlists
     from djlib.application.playlist_prompt import interpret
+
+    @app.get("/prep/revisions/{reference}")
+    def prep_revision(reference: str):
+        return envelope(prep_catalog.resolve_revision(application, reference))
+
+    @app.get("/prep/crates/{collection_id}")
+    def prep_crate(collection_id: str):
+        return envelope(application.collection(collection_id))
+
+    @app.post("/prep/editions")
+    def prep_edition(body: prep_catalog.Edition):
+        return envelope(prep_catalog.save_edition(application, body))
+
+    @app.post("/prep/rules/preview")
+    def prep_preview(body: prep_catalog.LiveSelection):
+        with application.db.transaction() as session:
+            return envelope(
+                smart_playlists.selection(
+                    session, body.rules, pins=body.pins, excludes=body.excludes
+                )
+            )
 
     @app.post("/playlists/smart/prompt")
     async def playlist_prompt(body: PlaylistPrompt):

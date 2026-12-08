@@ -59,6 +59,25 @@ Open **Crates → Make a smart playlist** in `djlib ui`. Try “20 house tracks 
 djlib playlist '20 house tracks from 118 to 126 BPM, sorted by BPM' --save 'Friday warm-up'
 ```
 
+## Prepare a gig
+
+The development build adds a weekly prep workflow. Save a rule once, review the tracks it finds today, then freeze a named crate for rekordbox.
+
+```bash
+djlib rules set 'Room 2 opener' '20 house tracks from 118 to 126 BPM, sorted by BPM'
+djlib rules review 'Room 2 opener'
+djlib rules freeze 'Room 2 opener' 'Friday opener'
+djlib gig freeze 'Friday at Room 2' --crate 'Friday opener' --venue 'Room 2' --date 2026-12-11 --deck cdj-3000
+```
+
+After exporting the playlist to both USBs in rekordbox, run the full check. It compares each stick with the gig’s frozen order and exact files, and lists any differences by position.
+
+```bash
+djlib gig check 'Friday at Room 2' "/Volumes/Main" "/Volumes/Backup"
+```
+
+Use `edits` to audition and choose versions, `inbox` to match incoming purchases to outstanding sets, and `b2b` to compare a shortlist with another DJ. After the show, import the played history and review rotation by venue. [Gig prep walkthrough](docs/GIG_PREP.md)
+
 ## Copy or merge USB drives
 
 For a backup, use `usb copy` with an empty destination. For a drive that already has music, use `usb merge`. Both commands preview the transfer. Add `--apply` to write the files.

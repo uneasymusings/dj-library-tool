@@ -5,6 +5,7 @@ import os
 import re
 import sys
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -1535,7 +1536,7 @@ def test_the_sets_list_keeps_every_count_and_tells_like_names_apart(capsys, widt
             "request_id": f"request_{code * 32}",
             "name": name,
             "total_items": sum(counts.values()),
-            "updated_at": "2026-10-06T10:00:00+00:00",
+            "updated_at": (datetime.now(UTC) - timedelta(days=2)).isoformat(),
             "counts": counts,
         }
 
@@ -1713,7 +1714,7 @@ def test_crates_say_where_each_one_went(capsys):
             "track_count": 8,
             "rekordbox": {
                 "playlist": "Friday",
-                "pushed_at": "2026-10-06T10:00:00+00:00",
+                "pushed_at": (datetime.now(UTC) - timedelta(days=2)).isoformat(),
                 "usb": {"device": "DJ_USB", "found": 8, "expected": 8, "in_order": True},
             },
         },

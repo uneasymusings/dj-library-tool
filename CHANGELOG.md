@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0a24.dev1 (unreleased)
+
+- Freeze exact gig editions, verify both USB exports against one running order and check the age and identity of the last readback.
+- Save reusable smart rules with pins and exclusions. Review changes, freeze editions and use a previous gig’s played tracks as exclusions.
+- Audition two local edits at their intros and endings, remember a preferred version and create a gig-specific crate.
+- Import played histories, review rotation by venue and attach booth notes to individual bounces.
+- Check or watch incoming folders for purchases and promos that fill saved requests. Exchange metadata-only B2B shortlists and compare exact files, other edits and handoff positions.
+
 ## 0.1.0a24.dev0 (unreleased)
 
 - Preview and save smart playlists in the review page, CLI and connected assistants. Filter cataloged music by saved metadata and sort it by tempo, key, energy, title or artist.

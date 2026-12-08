@@ -407,7 +407,14 @@ class LocalClient:
             # reconciliation can decode changed working copies; do not cut it off at 15s.
             timeout = 600 if path.endswith(("/observations", "/verify-app")) else 180
         elif path.startswith(
-            ("/requests", "/organization", "/annotations", "/recordings/", "/playlists/smart/")
+            (
+                "/requests",
+                "/organization",
+                "/annotations",
+                "/recordings/",
+                "/playlists/smart/",
+                "/prep/",
+            )
         ):
             timeout = 180
         try:
