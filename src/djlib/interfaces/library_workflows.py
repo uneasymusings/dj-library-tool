@@ -24,6 +24,7 @@ from djlib.domain.organization_contracts import (
     AnnotationRequest,
     OrganizationRequest,
 )
+from djlib.domain.playlist_rules import PlaylistPrompt, PlaylistRules, SavePlaylist
 from djlib.domain.request_contracts import (
     RequestCollect,
     RequestCreate,
@@ -33,6 +34,22 @@ from djlib.domain.request_contracts import (
 
 
 def register_http(app, application, envelope):
+    from djlib.application import smart_playlists
+    from djlib.application.playlist_prompt import interpret
+
+    @app.post("/playlists/smart/prompt")
+    async def playlist_prompt(body: PlaylistPrompt):
+        rules = await asyncio.to_thread(interpret, body)
+        return envelope(await asyncio.to_thread(smart_playlists.preview, application, rules))
+
+    @app.post("/playlists/smart/preview")
+    async def smart_preview(body: PlaylistRules):
+        return envelope(await asyncio.to_thread(smart_playlists.preview, application, body))
+
+    @app.post("/playlists/smart/save")
+    async def smart_save(body: SavePlaylist):
+        return envelope(await asyncio.to_thread(smart_playlists.save, application, body))
+
     @app.post("/requests")
     async def request_create(body: RequestCreate, same_list: bool = Query(default=False)):
         # same_list: the CLI's set commands update the list a set made before (see create_request).
@@ -117,6 +134,18 @@ def register_http(app, application, envelope):
 
 
 def register_mcp(server, request, read, write, intent):
+    @server.tool(structured_output=True, annotations=read)
+    async def djlib_preview_playlist(rules: PlaylistRules) -> ResponseEnvelope:
+        """Translate the DJ's words into rules, then preview matching catalog tracks in set order.
+        Genres, tags and keys match saved labels. Ask about unsupported constraints.
+        """
+        return await request("POST", "/playlists/smart/preview", rules.model_dump(mode="json"))
+
+    @server.tool(structured_output=True, annotations=write)
+    async def djlib_save_playlist(selection: SavePlaylist) -> ResponseEnvelope:
+        """Save the reviewed smart playlist as a crate using its rules and preview_id."""
+        return await request("POST", "/playlists/smart/save", selection.model_dump(mode="json"))
+
     @server.tool(structured_output=True, annotations=write)
     async def djlib_create_request(request_body: RequestCreate) -> ResponseEnvelope:
         """Check a tracklist against the user's music: owned (exact version), missing, other

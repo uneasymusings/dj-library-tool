@@ -4040,6 +4040,81 @@ def delivery_targets(term: Terminal, result: dict) -> None:
     note(term, "Profiles come from published documentation; they do not prove playback.")
 
 
+@view("playlist")
+def smart_playlist(term, result):
+    if "rules" not in result or "tracks" not in result:
+        return generic(term, result)
+    rules = result["rules"]
+    studio_header(
+        term,
+        "Smart playlist",
+        result.get("name", "Playlist preview"),
+        f"{len(result['tracks'])} of {result['matched']} matches",
+    )
+    term.out.print(
+        Text(
+            " · ".join(
+                f"{key.replace('_', ' ')} {value}"
+                for key, value in rules.items()
+                if key != "descending"
+            )
+            + (" · descending" if rules["descending"] else " · ascending")
+        )
+    )
+    if result["tracks"]:
+        term.out.print(track_table(term, result["tracks"], numbered=True))
+    else:
+        term.out.print("No matching tracks. Broaden the request or scan more music.")
+    if result["library_missing_bpm"]:
+        term.out.print(Text(f"{result['library_missing_bpm']} library tracks have no saved BPM."))
+    if result.get("collection_id"):
+        next_steps(term, [("Open crate", ("crate", result["collection_id"]))])
+    else:
+        term.out.print("Add --save NAME to create a crate.")
+
+
+@view("usb copy", "usb merge")
+def usb_transfer_view(term, result):
+    if "mode" not in result or "destination" not in result:
+        return generic(term, result)
+    mode = result["mode"]
+    studio_header(
+        term, f"USB {mode}", "Transfer complete" if result["applied"] else "Transfer preview"
+    )
+    term.out.print(Text(f"{result['source']} → {result['destination']}"))
+    term.out.print(
+        Text(
+            f"{result['new_files']} new files · {size(result['bytes_to_copy'])}"
+            f" · {result['reused_files']} existing or duplicate source files reused"
+        )
+    )
+    for path in result["files"][:12]:
+        term.out.print(Text(path))
+    if len(result["files"]) > 12:
+        term.out.print(Text(f"… plus {len(result['files']) - 12} more"))
+    for warning in result["warnings"]:
+        term.out.print(Text(warning, "warn"))
+    if mode == "merge":
+        term.out.print(
+            Text(
+                f"{result['playlists']} portable playlists. "
+                "Import the M3U8 files in rekordbox for native player export."
+            )
+        )
+    if not result["has_space"]:
+        term.out.print(Text("Insufficient destination space.", "warn"))
+    elif not result["applied"]:
+        next_steps(
+            term,
+            [
+                (
+                    "Write to destination",
+                    ("usb", mode, result["source"], result["destination"], "--apply"),
+                )
+            ],
+        )
+
+
 # -- generic fallback --------------------------------------------------------------------------
 
 NOISE = frozenset(

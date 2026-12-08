@@ -51,6 +51,25 @@ Already use the terminal? Copy a tracklist, then run `djlib set paste` on a Mac.
 
 The catalog and background jobs stay on your computer. Scans reuse unchanged files, and interrupted jobs can resume. Set identification contacts the chosen web providers; an hour-long mix usually takes 5–10 minutes, sometimes longer. [Workflow details](docs/QUICKSTART.md).
 
+## Build a smart playlist
+
+Open **Crates → Make a smart playlist** in `djlib ui`. Try “20 house tracks from 118 to 126 BPM, sorted by BPM”. Review the rules and track order, then name and save the crate. For a free-form request, ask your connected DJ assistant or enter an installed Ollama model on the playlist page. Basic requests work offline.
+
+```bash
+djlib playlist '20 house tracks from 118 to 126 BPM, sorted by BPM' --save 'Friday warm-up'
+```
+
+## Copy or merge USB drives
+
+For a backup, use `usb copy` with an empty destination. For a drive that already has music, use `usb merge`. Both commands preview the transfer. Add `--apply` to write the files.
+
+```bash
+djlib usb copy "/Volumes/Set USB" "/Volumes/Backup USB"
+djlib usb merge "/Volumes/Guest USB" "/Volumes/Set USB"
+```
+
+Merge reuses byte-identical music and rebuilds supported source playlists as portable M3U8 files. Import those playlists in rekordbox for native player export. [Transfer and playlist details](docs/QUICKSTART.md#copy-or-merge-a-usb-library)
+
 ## For developers
 
 Python, FastAPI and SQLite power the CLI, authenticated local service and MCP tools. Durable jobs, immutable audio revisions and explicit workflow records keep matching, analysis and USB checks traceable. The same frontend runs the local review page and the read-only public demo.

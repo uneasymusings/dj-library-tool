@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0a24.dev0 (unreleased)
+
+- Preview and save smart playlists in the review page, CLI and connected assistants. Filter cataloged music by saved metadata and sort it by tempo, key, energy, title or artist.
+- Copy a USB library to a backup, or add music and portable playlists to another drive with duplicate detection and verified file writes.
+
 ## 0.1.0a23
 
 - Simplify the README to one terminal walkthrough, one install path and the first-use steps; keep all five DJ examples in the gallery.

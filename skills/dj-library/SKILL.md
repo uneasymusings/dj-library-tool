@@ -1,6 +1,6 @@
 ---
 name: dj-library
-description: Find every track in a DJ set link (YouTube, SoundCloud) or the user's Shazams, say which they own, which are missing and which are IDs, then build the crate, put it in rekordbox and check the USB stick, with djlib (CLI and djlib_* MCP tools). Use for set links, tracklists (also from 1001Tracklists), IDs, Shazams, missing songs, other mixes, crates, rekordbox and USB.
+description: Find every track in a DJ set link (YouTube, SoundCloud) or the user's Shazams, say which they own, which are missing and which are IDs, then build the crate, put it in rekordbox and check the USB stick, with djlib (CLI and djlib_* MCP tools). Use for set links, tracklists (also from 1001Tracklists), IDs, Shazams, missing songs, other mixes, smart playlists from a prompt, crates, rekordbox and copying or merging DJ USB drives.
 ---
 
 # DJ library (djlib)
@@ -8,6 +8,12 @@ description: Find every track in a DJ set link (YouTube, SoundCloud) or the user
 djlib finds every track in a YouTube or SoundCloud set or the user's Shazams, checks them against their music, and makes a crate in set order, a rekordbox playlist and a checked USB stick. Use the `djlib` CLI when you have a shell; the `djlib_*` MCP tools do the rest, except rekordbox and USB. Captured output is JSON: check `ok`, `error.code` and `warnings`.
 
 `djlib status` shows the library, sets and crates. `WORKSPACE_REQUIRED`: ask where their music is, then run `djlib init ~/Music && djlib scan` with that folder. Missing tools: [install](references/install.md). `CLIENT_OUTDATED`: ask them to reconnect djlib (`/mcp` in Claude Code).
+
+## Playlists from a description and USB transfers
+
+For a request such as “20 house tracks building from 118 to 126 BPM”, translate it into rules for `djlib_preview_playlist` (genre House, bpm_min 118, bpm_max 126, sort_by bpm, limit 20). Show the interpreted constraints and matching songs. Use the returned rules and preview_id with `djlib_save_playlist` when saving. Re-preview if the service reports PLAYLIST_STALE. Use the catalog's actual saved values. Ask about an unsupported constraint instead of inventing track attributes.
+
+For a USB backup, preview `djlib usb copy SOURCE DESTINATION`. For combining sticks, preview `djlib usb merge SOURCE DESTINATION`. Show drive direction, new files, duplicates and missing references. Use `--apply` when the user wants the files written. Merge outputs portable playlists to import in rekordbox. Copy preserves the original native files on a matching backup.
 
 ## Playlist CSVs and the review page
 

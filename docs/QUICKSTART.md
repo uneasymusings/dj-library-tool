@@ -69,6 +69,29 @@ Checked a set already? `djlib rekordbox push last` or `djlib rekordbox usb last`
 
 `djlib requests report last` is your shopping list: each missing song with Beatport, Bandcamp and Traxsource searches, saved as “Set name - to buy.txt” in the “Shopping lists” folder of djlib's folder. Check it's the mix you want before you buy. After buying, run `djlib scan`, then `djlib requests refresh last`. `djlib set 'LINK' --fetch` downloads clear matches from YouTube and SoundCloud as MP3 after you confirm, official uploads first. That's stream-quality audio, marked “buy before playing out” in rekordbox's Comments: buy the real file for the club.
 
+## Copy or merge a USB library
+
+Choose the source first and destination second. Close applications that are updating either library. These commands work on mounted drives and local folders.
+
+- **Back up a prepared stick.** Run `djlib usb copy SOURCE DESTINATION` to preview, then add `--apply`. Copy preserves the folder layout, including audio, playlist databases, analysis and cue files. It skips operating-system housekeeping files. The destination must be empty or contain a matching partial backup. The command checks file contents and refuses conflicting files before writing. Formatting, partitioning and hardware playback are outside a file-level backup.
+- **Combine two music collections.** Run `djlib usb merge SOURCE DESTINATION`, review the number of new files, reused tracks and any missing playlist entries, then add `--apply`. New music goes under `DJLIB/Music`. Files with identical bytes are shared across playlists, including tracks already present under another name. Different encodings and different mixes remain separate.
+- **Use the merged playlists.** Open the M3U8 files under `DJLIB/Playlists` in your DJ software. The merge reads UTF-8 M3U/M3U8 playlists and classic rekordbox Device Library playlists from `export.pdb`. It preserves order and repeated tracks. Missing references appear in the transfer report. OneLibrary-only and Serato native playlists and source cue databases are supported by full backup only. Existing destination playlists and databases are preserved. Use rekordbox's normal export to put the new playlists in a player's native browser.
+
+Each new file is staged on the destination and SHA-256 checked before publication. If a drive disconnects, reconnect it and rerun the same command. Completed files are reused.
+
+## Build a smart playlist
+
+Open **Crates → Make a smart playlist**. Enter a request, inspect the interpreted filters and track order, then give the crate a name. The saved order is a snapshot you can export through the existing crate workflow.
+
+```bash
+djlib playlist '20 house tracks from 118 to 126 BPM, sorted by BPM'
+djlib playlist 'tracks by Four Tet, sorted by title' --save 'Four Tet'
+```
+
+A connected Claude Code or Codex assistant can turn a conversational request into catalog rules using the default djlib MCP tools. In the page or CLI, free-form interpretation also works with a running Ollama server on this computer. Enter an installed model name under **Use a local AI model**, or pass `--model MODEL`. djlib sends the prompt and rule schema to the loopback server. Track selection runs in djlib. [Ollama structured output](https://docs.ollama.com/capabilities/structured-outputs)
+
+Rules cover artist, genre, tag, musical key, set role, energy, BPM range, sort direction and track count. The default is up to 50 tracks in ascending BPM order. A sort alone puts unknown values last. A range requires a known value. Explicit catalog annotations take precedence over embedded tags. For pre-upgrade libraries, run `djlib scan` again to index embedded BPM, key and genre, or bring in saved analysis through `djlib rekordbox pull`. The existing export workflow checks the audio when you prepare the crate.
+
 ## Limits
 
 - Shazam is used unofficially and can slow down or stop working. AudD and ACRCloud are licensed options with your own key: [song recognition](INSTALL.md#song-recognition).

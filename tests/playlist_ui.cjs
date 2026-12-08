@@ -49,6 +49,31 @@ vm.runInContext(`
     }
     const drive = usb.querySelectorAll("span").find(node => node.attributes.title === "/Volumes/DJ USB");
     if (!drive) throw Error("USB drive lost its full path tooltip");
+    location.hash = "#/smart-playlist";
+    let submitted;
+    api = async (path, options) => {
+      if (path === "/playlists/smart/save") {
+        submitted = options.body;
+        return {collection_id: "collection_smart"};
+      }
+      if (path !== "/playlists/smart/prompt" || options.body.model !== "my-model") throw Error("Wrong prompt");
+      return {matched: 1, library_missing_bpm: 0, rules: {genre: "House", sort_by: "bpm", limit: 20, descending: false},
+        tracks: [{artist: "DJ", title: "A", version: "", dj: {bpm: 120}}], preview_id: "reviewed"};
+    };
+    const smart = await smartPlaylist();
+    const smartPrompt = smart.querySelectorAll("textarea")[0];
+    const smartModel = smart.querySelectorAll("input")[0];
+    const submit = () => smart.querySelectorAll("form")[0].handlers.submit({preventDefault(){}});
+    smartPrompt.value = "Build a house warm-up"; smartModel.value = "my-model";
+    await submit();
+    if (smart.querySelectorAll("form").length !== 2) throw Error("Missing smart preview");
+    smartPrompt.handlers.input();
+    if (smart.querySelectorAll("form").length !== 1) throw Error("Stale smart preview");
+    await submit();
+    smart.querySelectorAll("input").find(node => node.attributes.id === "smart-name").value = "Warm-up";
+    await smart.querySelectorAll("form")[1].handlers.submit({preventDefault(){}});
+    if (submitted.preview_id !== "reviewed" || submitted.name !== "Warm-up" ||
+        location.hash !== "#/collections/collection_smart") throw Error("Wrong smart crate saved");
     return "passed";
   })();
 `, context);

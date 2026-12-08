@@ -10,6 +10,7 @@ from pathlib import Path
 
 import mutagen
 
+from djlib.audio.dj_tags import embedded
 from djlib.domain.errors import AppError
 
 SUPPORTED_EXTENSIONS = frozenset({".wav", ".mp3", ".flac", ".aiff", ".aif", ".m4a"})
@@ -28,6 +29,8 @@ class Inspection:
     bit_depth: int | None = None
     bitrate_bps: int | None = None
     codec_profile: str | None = None
+
+    dj_tags: dict | None = None
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -85,6 +88,16 @@ def riff_info(path: Path) -> tuple[str, str]:
                     values[key] = raw.decode("latin-1").strip()
                 offset += 8 + length + (length & 1)
     return values.get(b"IART", ""), values.get(b"INAM", "")
+
+
+def cached_dj_tags(path):
+    try:
+        tags = embedded(path)
+    except AppError:
+        return {}
+    result = {field: tags[field] for field in ("bpm", "key") if tags[field]["known"]}
+    result["genres"] = tags["genres"]["values"]
+    return result
 
 
 def inspect_audio(path: Path, pcm: dict | None = None) -> Inspection:
@@ -177,6 +190,7 @@ def inspect_audio(path: Path, pcm: dict | None = None) -> Inspection:
         if duration <= 0 or duration > 12 * 60 * 60:
             raise AppError("DURATION_INVALID", "Media duration is outside the supported bound.")
         artist, title = labels(path)
+        dj_tags = cached_dj_tags(path)
         digest = checksum(path)
         after = path.stat()
         if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
@@ -195,6 +209,7 @@ def inspect_audio(path: Path, pcm: dict | None = None) -> Inspection:
             bit_depth,
             bitrate_bps,
             codec_profile,
+            dj_tags,
         )
     except AppError:
         raise

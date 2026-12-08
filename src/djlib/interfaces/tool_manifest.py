@@ -48,7 +48,13 @@ LIBRARY_WORKFLOW_TOOLS = frozenset(
     }
 )
 PREP_TOOLS = frozenset(
-    {"djlib_collect_request", "djlib_import_rekordbox_analysis", "djlib_find_sources"}
+    {
+        "djlib_collect_request",
+        "djlib_import_rekordbox_analysis",
+        "djlib_find_sources",
+        "djlib_preview_playlist",
+        "djlib_save_playlist",
+    }
 )
 DISCOVERY_TOOLS = frozenset(
     {
@@ -95,6 +101,8 @@ CORE_PROFILE = frozenset(
         "djlib_job",
         "djlib_items",
         "djlib_control",
+        "djlib_preview_playlist",
+        "djlib_save_playlist",
         "djlib_import_rekordbox_analysis",
     }
 )

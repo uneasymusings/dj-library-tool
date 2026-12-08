@@ -21,8 +21,18 @@ from tests.test_headline_workflow import build
 
 PANELS = {
     "Start here": ["init", "scan", "set", "identify", "status", "doctor"],
-    "Your library": ["library", "crates", "crate", "requests", "rip", "shop", "shazam", "ui"],
-    "rekordbox and USB": ["rekordbox"],
+    "Your library": [
+        "library",
+        "crates",
+        "crate",
+        "playlist",
+        "requests",
+        "rip",
+        "shop",
+        "shazam",
+        "ui",
+    ],
+    "rekordbox and USB": ["rekordbox", "usb"],
     "Settings": ["use", "roots", "upgrade"],
     "Assistants": ["setup-agent", "mcp"],
     "More": ["jobs", "service", "reviews"],

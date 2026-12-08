@@ -1,6 +1,6 @@
 # Version-one command contract
 
-This document describes the CLI, the authenticated local HTTP routes and 45 MCP tools. `djlib mcp serve` exposes 22 core tools by default (tracklists, request lists, crates, set links and their identification, Shazam history, web sources, downloads, jobs and their control, and rekordbox analysis) and all 45 with `DJLIB_MCP_TOOLS=full`; `djlib.interfaces.tool_manifest` lists both. rekordbox and USB steps (`set`, `rekordbox push|usb|pull`) are CLI-only. The response envelope is schema version `1`. See [status](STATUS.md) for validation and publication evidence.
+This document describes the CLI, the authenticated local HTTP routes and 47 MCP tools. `djlib mcp serve` exposes 24 core tools by default (tracklists, request lists, crates, set links and their identification, Shazam history, web sources, downloads, jobs and their control, and rekordbox analysis) and all 47 with `DJLIB_MCP_TOOLS=full`; `djlib.interfaces.tool_manifest` lists both. rekordbox and USB steps (`set`, `rekordbox push|usb|pull`) are CLI-only. The response envelope is schema version `1`. See [status](STATUS.md) for validation and publication evidence.
 
 ## Envelope
 
@@ -178,6 +178,9 @@ Annotations bind exact recording/revision IDs. Revision `0` creates the first an
 | `organize metadata ID --asset-revision-id REV_ID` | `djlib_track_metadata` | `GET /recordings/{id}/metadata` |
 | `organize get ID --asset-revision-id REV_ID` | `djlib_annotations` | `GET /recordings/{id}/annotations` |
 | `organize annotate --file FILE` | `djlib_annotate` | `POST /annotations` |
+| `playlist PROMPT [--model MODEL]` | | `POST /playlists/smart/prompt` |
+| Preview an assistant's interpreted filters | `djlib_preview_playlist` | `POST /playlists/smart/preview` |
+| `playlist PROMPT --save NAME` | `djlib_save_playlist` | `POST /playlists/smart/save` |
 | `organize collection --file FILE` | `djlib_organize` | `POST /organization` |
 
 `crates` and `crate` are the visible names of `collections` and `collection`. Since 0.1.0a16, `crate` without an ID shows the newest crate (with no crates, the terminal shows the empty state and JSON still returns `NOT_FOUND`); `requests`, `shazam`, `roots` and `jobs` without a subcommand run `list`, `status`, `list` and `list`; `search` is a hidden alias of `library`; and the CLI's `requests` arguments are shown as `SET` (a set's name, ID start or `last`).

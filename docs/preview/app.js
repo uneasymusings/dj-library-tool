@@ -853,11 +853,12 @@ async function library() {
   return view;
 }
 
-function listView({ title, subtitle, path, key, columns, emptyText, href, rowTitle, kind }) {
+function listView({ title, subtitle, path, key, columns, emptyText, href, rowTitle, kind, action }) {
   return async () => {
     const reply = await api(path, { params: { limit: 100 } });
     const rows = reply[key];
     const view = h("section", null, pageHead(title, rows.length ? subtitle(reply.total) : null));
+    if (action) view.append(action());
     view.append(rows.length
       ? table(columns, rows, {
         onRow: (row) => { location.hash = href(row); },
@@ -1441,9 +1442,83 @@ async function waitForJob(job) {
   return job;
 }
 
+async function smartPlaylist() {
+  const prompt = h("textarea", { id: "smart-prompt", rows: 3, required: true, maxlength: 2000,
+    placeholder: "20 house tracks from 118 to 126 BPM, sorted by BPM" });
+  const model = h("input", { id: "smart-model", maxlength: 128, placeholder: "Installed model name" });
+  const preview = h("button", { type: "submit", class: "primary" }, "Preview playlist");
+  const output = h("div", { "aria-live": "polite" });
+  const form = h("form", { class: "playlist-form" },
+    h("label", { for: "smart-prompt" }, "What do you want to play?"), prompt,
+    h("details", null, h("summary", null, "Use a local AI model"),
+      h("label", { for: "smart-model" }, "Ollama model"), model,
+      h("p", { class: "hint" }, "Enter a model running in Ollama for free-form requests. Leave blank for simple tempo, genre and artist requests.")),
+    h("div", { class: "workflow-buttons" }, preview));
+  let generation = 0;
+  const invalidate = () => { generation++; preview.disabled = false; output.replaceChildren(); };
+  for (const field of [prompt, model]) field.addEventListener("input", invalidate);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const run = ++generation;
+    preview.disabled = true;
+    output.replaceChildren(h("p", { class: "loading" }, "Finding matching tracks…"));
+    try {
+      const plan = await api("/playlists/smart/prompt", { method: "POST",
+        body: { prompt: prompt.value.trim(), model: model.value.trim() || null } });
+      if (run !== generation) return;
+      const {sort_by, descending, limit, ...filters} = plan.rules;
+      const rules = Object.entries(filters).map(([key, value]) => key.replaceAll("_", " ") + " " + value);
+      rules.push("Sort by " + sort_by + (descending ? " descending" : " ascending"), "Limit " + limit);
+      output.replaceChildren(h("h2", null, plural(plan.tracks.length, "track") + " selected"),
+        h("p", { class: "sub" }, rules.join(" · ")),
+        h("p", { class: "hint" }, (plan.matched + (plan.matched === 1 ? " match" : " matches")) + " before the limit. " +
+          plan.library_missing_bpm + " library tracks have no saved BPM."));
+      if (!plan.tracks.length) {
+        output.append(empty("Try a wider tempo range or scan more music. For missing tempo or genre, rescan tagged files or import rekordbox analysis."));
+        return;
+      }
+      const name = h("input", { id: "smart-name", maxlength: 300, required: true, placeholder: "Friday warm-up" });
+      const save = h("button", { type: "submit", class: "primary" }, "Save crate");
+      const saveForm = h("form", { class: "playlist-form" },
+        h("label", { for: "smart-name" }, "Crate name"), name, h("div", { class: "workflow-buttons" }, save));
+      const feedback = h("div");
+      output.append(table([
+        { label: "#", class: "num", cell: t => t.position },
+        { label: "Artist", cell: t => t.artist }, { label: "Title", cell: t => t.title },
+        { label: "Mix", cell: t => t.version, optional: t => t.version },
+        { label: "BPM", class: "num", cell: t => t.dj.bpm ?? "—" },
+        { label: "Key", cell: t => t.dj.key ?? "—", optional: t => t.dj.key },
+        { label: "Energy", cell: t => t.dj.energy ?? "—", optional: t => t.dj.energy != null },
+      ], plan.tracks.map((t, i) => ({...t, position: i + 1}))), saveForm, feedback);
+      saveForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (save.disabled || run !== generation) return;
+        save.disabled = preview.disabled = prompt.disabled = model.disabled = name.disabled = true;
+        try {
+          const saved = await api("/playlists/smart/save", { method: "POST",
+            body: { name: name.value.trim(), rules: plan.rules, preview_id: plan.preview_id } });
+          if (location.hash === "#/smart-playlist") location.hash = "#/collections/" + encodeURIComponent(saved.collection_id);
+        } catch (error) {
+          feedback.replaceChildren(errorNotice(error));
+          save.disabled = error.code === "PLAYLIST_STALE";
+        } finally {
+          preview.disabled = prompt.disabled = model.disabled = name.disabled = false;
+        }
+      });
+    } catch (error) {
+      if (run === generation) output.replaceChildren(errorNotice(error));
+    } finally {
+      if (run === generation) preview.disabled = false;
+    }
+  });
+  return h("section", null, crumb("#/collections", "Crates"),
+    pageHead("Smart playlist", "Describe a set using the music in your library."), form, output);
+}
+
 const collectionsList = listView({
   title: "Crates",
-  subtitle: (total) => `${plural(total, "crate")}, newest first. A crate keeps its set's order.`,
+  action: () => h("a", { class: "button primary import-link", href: "#/smart-playlist" }, "Make a smart playlist"),
+  subtitle: (total) => `${plural(total, "crate")}, newest first.`,
   path: "/collections",
   key: "collections",
   kind: "t-list",
@@ -1656,6 +1731,7 @@ function refreshSoon() {
 
 // Sets, Crates and Library are in the navigation; the older pages keep their links.
 const ROUTES = [
+  [/^#\/smart-playlist$/, "collections", smartPlaylist],
   [/^#\/import$/, "sets", playlistImport],
   [/^#\/sets$/, "sets", setsList],
   [/^#\/sets\/([\w-]+)$/, "sets", requestDetail],

@@ -406,7 +406,9 @@ class LocalClient:
             # Readback has a 120-second scan budget plus volume probes. Tag-only
             # reconciliation can decode changed working copies; do not cut it off at 15s.
             timeout = 600 if path.endswith(("/observations", "/verify-app")) else 180
-        elif path.startswith(("/requests", "/organization", "/annotations", "/recordings/")):
+        elif path.startswith(
+            ("/requests", "/organization", "/annotations", "/recordings/", "/playlists/smart/")
+        ):
             timeout = 180
         try:
             with httpx.Client(trust_env=False, timeout=timeout) as client:

@@ -807,6 +807,8 @@ class Worker:
                 session.flush()
             reused = revision is not None
             if revision:
+                if revision.properties.get("dj_tags") is None and inspection.dj_tags is not None:
+                    revision.properties = {**revision.properties, "dj_tags": inspection.dj_tags}
                 asset = require(session, Asset, revision.asset_id)
                 if asset.recording_id != recording.id:
                     raise AppError(

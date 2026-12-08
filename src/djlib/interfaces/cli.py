@@ -57,8 +57,9 @@ EPILOG = (
 # Help lists panels in command order, so keep the journey order explicit.
 ORDER = [
     *("init", "scan", "set", "identify", "status", "doctor"),
-    *("library", "crates", "crate", "requests", "rip", "shop", "shazam", "ui"),
+    *("library", "crates", "crate", "playlist", "requests", "rip", "shop", "shazam", "ui"),
     "rekordbox",
+    "usb",
     *("use", "roots", "upgrade"),
     *("setup-agent", "mcp"),
     *("jobs", "service", "reviews"),
@@ -1407,6 +1408,10 @@ register_identify(app, client, emit, handled, panel=START)
 from djlib.interfaces.rip_cli import register_rip  # noqa: E402
 
 register_rip(app, client, emit, handled, panel=LIBRARY)
+
+from djlib.interfaces.prep_cli import register_prep  # noqa: E402
+
+register_prep(app, client, emit, handled, LIBRARY, DELIVER)
 
 for group in app.registered_groups:
     if group.name in DEFAULT_COMMANDS:

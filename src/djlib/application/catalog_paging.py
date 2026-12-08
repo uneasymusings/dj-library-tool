@@ -91,9 +91,11 @@ def _result(kind, rows, total, limit, context, key):
     }
 
 
-def dj_summary(annotations: dict) -> dict:
+def dj_summary(annotations: dict, tags: dict | None = None) -> dict:
     """Saved BPM/key with their provenance; embedded tags are read per track, not here."""
-    bpm, key = annotations.get("bpm") or {}, annotations.get("key") or {}
+    tags = tags or {}
+    bpm = annotations.get("bpm") or tags.get("bpm") or {}
+    key = annotations.get("key") or tags.get("key") or {}
     return {
         "bpm": bpm.get("value"),
         "key": key.get("value"),
@@ -119,7 +121,14 @@ def attach_dj(app, tracks: list[dict]) -> list[dict]:
             )
         }
     return [
-        {**track, "dj": dj_summary(saved.get(track["asset_revision_id"]) or {})} for track in tracks
+        {
+            **track,
+            "dj": dj_summary(
+                saved.get(track["asset_revision_id"]) or {},
+                track.get("properties", {}).get("dj_tags"),
+            ),
+        }
+        for track in tracks
     ]
 
 
@@ -196,7 +205,9 @@ def library(app, query="", limit=20, after=None):
                     "availability": "not_checked" if candidates else "no_recorded_location",
                     "last_known_path": revision.properties.get("last_known_path")
                     or revision.properties.get("indexed_path"),
-                    "dj": dj_summary(annotations.get(revision.id) or {}),
+                    "dj": dj_summary(
+                        annotations.get(revision.id) or {}, revision.properties.get("dj_tags")
+                    ),
                 }
             )
     return _result(

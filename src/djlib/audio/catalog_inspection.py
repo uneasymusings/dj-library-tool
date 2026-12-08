@@ -7,7 +7,7 @@ from pathlib import Path
 
 from djlib.audio.file_identity import is_cloud_placeholder, path_snapshot
 from djlib.audio.fingerprint import pcm_hash
-from djlib.audio.inspection import Inspection, checksum, inspect_audio
+from djlib.audio.inspection import Inspection, cached_dj_tags, checksum, inspect_audio
 from djlib.domain.errors import AppError
 
 
@@ -37,7 +37,9 @@ def _inspect(path, inspector, known=None):
     if known is not None:
         stored = known(checksum(path))
         fields = {field.name for field in dataclasses.fields(Inspection)}
-        if stored and stored.get("audio_payload") and fields <= stored.keys():
+        if stored and stored.get("audio_payload") and fields - {"dj_tags"} <= stored.keys():
+            if stored.get("dj_tags") is None:
+                stored = {**stored, "dj_tags": cached_dj_tags(path)}
             after = path_snapshot(path)
             if before.signature != after.signature:
                 raise AppError("FILE_CHANGED", "The source changed during catalog inspection.")
