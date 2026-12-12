@@ -1,0 +1,36 @@
+name: First crate feedback
+description: Tell us how your first tracklist check went or where you got stuck.
+title: "First crate feedback — "
+body:
+  - type: markdown
+    attributes:
+      value: This report is public. Please leave out file paths, private tracks, account details and logs.
+  - type: dropdown
+    id: step
+    attributes:
+      label: How far did you get?
+      options:
+        - Tried the online demo
+        - Installed djlib
+        - Scanned a music folder
+        - Checked a tracklist
+        - Built a crate
+        - Exported to rekordbox or USB
+    validations:
+      required: true
+  - type: textarea
+    id: experience
+    attributes:
+      label: What worked or slowed you down?
+      description: If a mix was misidentified, give a fictional example of the requested title and the version in your library.
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Operating system and DJ software
+      placeholder: macOS, rekordbox 7
+  - type: input
+    id: time
+    attributes:
+      label: Roughly how long did this take compared with your usual method?

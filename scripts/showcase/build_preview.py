@@ -69,13 +69,22 @@ def frontend():
     assert source.endswith("\nstart();\n"), "Review startup changed; update the demo adapter."
     script = source.removesuffix("\nstart();\n") + "\n"
     page = (WEB / "index.html").read_text(encoding="utf-8")
-    page = page.replace("<title>djlib</title>", "<title>djlib / public demo</title>")
+    page = page.replace(
+        "<title>djlib</title>",
+        "<title>djlib demo — Match a DJ set to your music</title>\n"
+        '<meta name="description" content="Explore five DJ tracklists. See which mixes '
+        'are in the sample library, then open each crate in set order.">\n'
+        '<meta property="og:title" content="Which edits made the crate? Try djlib">\n'
+        '<meta property="og:image" content="https://uneasymusings.github.io/'
+        'dj-library-tool/images/review-page-gray-set.jpg">',
+    )
     page = page.replace(
         '<main id="view"',
-        '<aside class="demo-notice">DEMO · Sample library and example BPM/key. '
-        'Check the tracklist, then Open crate. <a href="https://github.com/'
-        'uneasymusings/dj-library-tool#install" target="_blank" rel="noopener noreferrer">'
-        "Install to use your music.</a></aside>\n"
+        '<aside class="demo-notice">Read-only demo · Sample files and BPM/key. '
+        "Look for other mixes, then open the crate. "
+        '<a href="../#install">Check your own music</a> · '
+        '<a href="https://github.com/uneasymusings/dj-library-tool/issues/new?'
+        'template=first-crate.yml">Send feedback</a></aside>\n'
         '<main id="view"',
     )
     page = page.replace(
