@@ -56,6 +56,12 @@ vm.runInContext(`
         submitted = options.body;
         return {collection_id: "collection_smart"};
       }
+      if (path === "/playlists/smart/preview") {
+        if (!options.body.descending || options.body.genre !== "House" || options.body.limit !== 20 ||
+            "model" in options.body) throw Error("Wrong tempo filters");
+        return {matched: 1, library_missing_bpm: 0, rules: options.body, preview_id: "resorted",
+          tracks: [{artist: "DJ", title: "B", dj: {bpm: 125}, properties: {duration_seconds: 180}}]};
+      }
       if (path !== "/playlists/smart/prompt" || options.body.model !== "my-model") throw Error("Wrong prompt");
       return {matched: 1, library_missing_bpm: 0, rules: {genre: "House", sort_by: "bpm", limit: 20, descending: false},
         tracks: [{artist: "DJ", title: "A", version: "", dj: {bpm: 120}}], preview_id: "reviewed"};
@@ -71,8 +77,14 @@ vm.runInContext(`
     if (smart.querySelectorAll("form").length !== 1) throw Error("Stale smart preview");
     await submit();
     smart.querySelectorAll("input").find(node => node.attributes.id === "smart-name").value = "Warm-up";
+    const prior = smart.querySelectorAll("form")[1];
+    await smart.querySelectorAll("button").find(node => node.children[0] === "Fastest first").handlers.click();
+    await prior.handlers.submit({preventDefault(){}});
+    if (submitted || !smart.querySelectorAll("p").some(p => p.children[0] === "3:00 of music before transitions.")) {
+      throw Error("Stale save or missing duration");
+    }
     await smart.querySelectorAll("form")[1].handlers.submit({preventDefault(){}});
-    if (submitted.preview_id !== "reviewed" || submitted.name !== "Warm-up" ||
+    if (submitted.preview_id !== "resorted" || !submitted.rules.descending || submitted.name !== "Warm-up" ||
         location.hash !== "#/collections/collection_smart") throw Error("Wrong smart crate saved");
     return "passed";
   })();

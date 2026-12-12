@@ -1457,14 +1457,16 @@ async function smartPlaylist() {
   let generation = 0;
   const invalidate = () => { generation++; preview.disabled = false; output.replaceChildren(); };
   for (const field of [prompt, model]) field.addEventListener("input", invalidate);
-  form.addEventListener("submit", async event => {
+  form.addEventListener("submit", event => {
     event.preventDefault();
+    return findTracks("prompt", { prompt: prompt.value.trim(), model: model.value.trim() || null });
+  });
+  async function findTracks(endpoint, body, crateName = "") {
     const run = ++generation;
     preview.disabled = true;
     output.replaceChildren(h("p", { class: "loading" }, "Finding matching tracks…"));
     try {
-      const plan = await api("/playlists/smart/prompt", { method: "POST",
-        body: { prompt: prompt.value.trim(), model: model.value.trim() || null } });
+      const plan = await api("/playlists/smart/" + endpoint, { method: "POST", body });
       if (run !== generation) return;
       const {sort_by, descending, limit, ...filters} = plan.rules;
       const rules = Object.entries(filters).map(([key, value]) => key.replaceAll("_", " ") + " " + value);
@@ -1478,6 +1480,21 @@ async function smartPlaylist() {
         return;
       }
       const name = h("input", { id: "smart-name", maxlength: 300, required: true, placeholder: "Friday warm-up" });
+      name.value = crateName;
+      const lengths = plan.tracks.map(t => t.properties?.duration_seconds);
+      if (lengths.every(n => typeof n === "number" && n > 0)) {
+        output.append(h("p", { class: "hint" }, duration(lengths.reduce((sum, n) => sum + n, 0)) +
+          " of music before transitions."));
+      }
+      const tempo = h("button", { type: "button" },
+        sort_by === "bpm" && !descending ? "Fastest first" : "Slowest first");
+      tempo.addEventListener("click", () => {
+        if (tempo.disabled || run !== generation) return;
+        return findTracks("preview", { ...plan.rules, sort_by: "bpm",
+          descending: sort_by === "bpm" && !descending }, name.value);
+      });
+      output.append(h("div", { class: "workflow-buttons" }, tempo,
+        h("span", { class: "hint" }, "Reapply the track limit after sorting by BPM.")));
       const save = h("button", { type: "submit", class: "primary" }, "Save crate");
       const saveForm = h("form", { class: "playlist-form" },
         h("label", { for: "smart-name" }, "Crate name"), name, h("div", { class: "workflow-buttons" }, save));
@@ -1489,11 +1506,13 @@ async function smartPlaylist() {
         { label: "BPM", class: "num", cell: t => t.dj.bpm ?? "—" },
         { label: "Key", cell: t => t.dj.key ?? "—", optional: t => t.dj.key },
         { label: "Energy", cell: t => t.dj.energy ?? "—", optional: t => t.dj.energy != null },
+        { label: "Time", class: "num", cell: t => duration(t.properties?.duration_seconds),
+          optional: t => t.properties?.duration_seconds },
       ], plan.tracks.map((t, i) => ({...t, position: i + 1}))), saveForm, feedback);
       saveForm.addEventListener("submit", async event => {
         event.preventDefault();
         if (save.disabled || run !== generation) return;
-        save.disabled = preview.disabled = prompt.disabled = model.disabled = name.disabled = true;
+        tempo.disabled = save.disabled = preview.disabled = prompt.disabled = model.disabled = name.disabled = true;
         try {
           const saved = await api("/playlists/smart/save", { method: "POST",
             body: { name: name.value.trim(), rules: plan.rules, preview_id: plan.preview_id } });
@@ -1502,7 +1521,7 @@ async function smartPlaylist() {
           feedback.replaceChildren(errorNotice(error));
           save.disabled = error.code === "PLAYLIST_STALE";
         } finally {
-          preview.disabled = prompt.disabled = model.disabled = name.disabled = false;
+          tempo.disabled = preview.disabled = prompt.disabled = model.disabled = name.disabled = false;
         }
       });
     } catch (error) {
@@ -1510,7 +1529,7 @@ async function smartPlaylist() {
     } finally {
       if (run === generation) preview.disabled = false;
     }
-  });
+  }
   return h("section", null, crumb("#/collections", "Crates"),
     pageHead("Smart playlist", "Describe a set using the music in your library."), form, output);
 }

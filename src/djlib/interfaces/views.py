@@ -4073,6 +4073,65 @@ def smart_playlist(term, result):
         term.out.print("Add --save NAME to create a crate.")
 
 
+@view("rules set", "rules review")
+def rule_report(term, result):
+    if "tracks" not in result:
+        return generic(term, result)
+    rows = result["tracks"]
+    studio_header(term, "Smart rule", result["name"], f"{len(rows)} of {result['matched']} matches")
+    rules = result["rules"]
+    term.out.print(
+        Text(
+            " · ".join(f"{k.replace('_', ' ')} {v}" for k, v in rules.items() if k != "descending")
+            + (" · descending" if rules["descending"] else " · ascending")
+        )
+    )
+    term.out.print(
+        Text(
+            f"{len(result['added'])} added · {len(result['removed'])} removed"
+            f" · {len(result['moved'])} moved"
+        )
+    )
+    for row in result["removed"]:
+        term.out.print(Text(f"Removed · {row['track']}", "warn"))
+    added = {r["revision"] for r in result["added"]}
+    for i, row in enumerate(rows, 1):
+        meta = [
+            f"{row['bpm']:g} BPM" if row["bpm"] is not None else "BPM unknown",
+            row["key"],
+            duration(row["duration_seconds"]),
+            row["ref"],
+        ]
+        if row["revision"] in result["pins"]:
+            meta.append("pinned")
+        if row["revision"] in added:
+            meta.append("added")
+        term.out.print(
+            Text(f"{i}. {row['track']} · ") + Text(" · ".join(filter(None, meta)), "accent")
+        )
+    if result["library_missing_bpm"]:
+        note(term, f"{result['library_missing_bpm']} library tracks have no saved BPM.")
+    if rows:
+        next_steps(
+            term,
+            [
+                (
+                    "Freeze this order under a crate name",
+                    (
+                        "rules",
+                        "freeze",
+                        result["name"],
+                        "Friday",
+                        "--preview-id",
+                        result["preview_id"],
+                    ),
+                )
+            ],
+        )
+    else:
+        note(term, "No matches. Broaden the filters or check excluded edits.")
+
+
 @view("usb copy", "usb merge")
 def usb_transfer_view(term, result):
     if "mode" not in result or "destination" not in result:
@@ -4110,6 +4169,36 @@ def usb_transfer_view(term, result):
                 (
                     "Write to destination",
                     ("usb", mode, result["source"], result["destination"], "--apply"),
+                )
+            ],
+        )
+
+
+@view("edits search")
+def edit_matches(term, result):
+    if "edits" not in result:
+        return generic(term, result)
+    rows = result["edits"]
+    studio_header(term, "Edit search", f"{len(rows)} of {result['total']} files")
+    if not rows:
+        note(term, "Try a shorter artist or title, or scan the folder containing the edit.")
+    for row in rows:
+        bpm = row["bpm"]
+        meta = [duration(row["seconds"]), f"{bpm:g} BPM" if bpm is not None else "", row["key"]]
+        line = Text(row["ref"] + "  ", "accent")
+        line.append(row["track"], "heading")
+        for value in filter(None, meta):
+            line.append(" · " + value)
+        term.out.print(line)
+    if result["total"] > len(rows):
+        note(term, "Narrow the search or increase --limit to see more files.")
+    if len(rows) >= 2:
+        next_steps(
+            term,
+            [
+                (
+                    "Compare the first two files",
+                    ("edits", "audition", rows[0]["ref"], rows[1]["ref"]),
                 )
             ],
         )
@@ -4182,7 +4271,22 @@ def pair_report(term, result):
             detail += f" · {count}/{side['expected']} {basis}"
         term.out.print(Text(detail))
         for blocker in side.get("blockers", []):
-            term.out.print(Text(humanize(blocker), style="warn"))
+            detail = humanize(blocker)
+            if blocker == "playlist_order_or_exact_audio_unverified":
+                if not side.get("playlist_on_device"):
+                    detail = "Could not read the named playlist. Check the rekordbox export."
+                elif side.get("same_name_playlists", 0) > 1:
+                    detail = "Several playlists have this name. Give the export a unique name."
+                elif side["device_entries"] != side["expected"]:
+                    detail = (
+                        f"USB playlist has {side['device_entries']} entries."
+                        f" Expected {side['expected']}."
+                    )
+                else:
+                    detail = (
+                        "Check the edit and position of each unmatched track, then export again."
+                    )
+            term.out.print(Text(detail, style="warn"))
     for issue in result["deck_issues"]:
         term.out.print(Text(issue["track"] + " · " + ", ".join(issue["issues"]), style="warn"))
     for row in result.get("differences", []):
@@ -4194,7 +4298,25 @@ def pair_report(term, result):
             Text("Different volume since last full check · " + ", ".join(result["changed_volumes"]))
         )
     if inventory:
-        note(term, "Run again without --quick to verify playlist order and audio bytes.")
+        next_steps(
+            term,
+            [
+                (
+                    "Verify playlist order and audio bytes",
+                    (
+                        "gig",
+                        "check",
+                        result["gig"],
+                        result["main"]["volume"],
+                        result["backup"]["volume"],
+                    ),
+                )
+            ],
+        )
+    elif result["pair_verified"]:
+        if not result["physical_disks_distinguished"]:
+            note(term, "Confirm these volumes are on separate physical drives.")
+        note(term, "Test playback on your player before the gig.")
 
 
 @view("b2b compare")

@@ -78,6 +78,14 @@ def simple_prompt(prompt: str) -> PlaylistRules:
         "",
         text,
     )
+    # "Sort my house tracks by BPM" and "house tracks sorted by BPM"
+    # should resolve to the same filters.
+    text = re.sub(
+        r"^(?:sort|order) (?:my )?(.+? (?:tracks|songs)|tracks|songs) by "
+        r"(?=(?:bpm|energy|artist|title|key)\b)",
+        r"\1 sorted by ",
+        text,
+    )
     rules = {}
     sort = re.search(
         r"(?:^|[ ,]+)(?:sort(?:ed)?|order(?:ed)?) by (bpm|energy|artist|title|key)"
@@ -94,7 +102,7 @@ def simple_prompt(prompt: str) -> PlaylistRules:
         text = text[: sort.start()].strip(" ,")
     tempo = re.search(
         r"(?:^|[ ,]+)(?:(?:from|between|at) )?(\d+(?:\.\d+)?)"
-        r"(?:\s*(?:-|–|to|and)\s*(\d+(?:\.\d+)?))? bpm$",
+        r"(?:\s*(?:-|–|to|and)\s*(\d+(?:\.\d+)?))?\s*bpm$",
         text,
     )
     if tempo:

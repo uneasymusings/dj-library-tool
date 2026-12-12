@@ -60,7 +60,17 @@ def order_value(track, field):
 
 def selection(session, rules, *, pins=(), excludes=()):
     statement = (
-        select(Recording, AssetRevision, RecordingAnnotation.annotations)
+        select(
+            Recording.id,
+            Recording.artist,
+            Recording.title,
+            Recording.version,
+            AssetRevision.id,
+            AssetRevision.sha256,
+            AssetRevision.properties,
+            RecordingAnnotation.annotations,
+        )
+        .select_from(Recording)
         .join(Asset, Asset.recording_id == Recording.id)
         .join(AssetRevision, AssetRevision.asset_id == Asset.id)
         .outerjoin(RecordingAnnotation, RecordingAnnotation.asset_revision_id == AssetRevision.id)
@@ -81,23 +91,32 @@ def selection(session, rules, *, pins=(), excludes=()):
             "Pins must be unique, within the track limit and outside the exclusions.",
         )
     missing_bpm, known_bpm = set(), set()
-    for recording, revision, annotations in session.execute(statement):
+    for (
+        recording_id,
+        artist,
+        title,
+        version,
+        revision_id,
+        sha256,
+        properties,
+        annotations,
+    ) in session.execute(statement.execution_options(yield_per=500)):
         annotations = annotations or {}
-        embedded = revision.properties.get("dj_tags") or {}
+        embedded = properties.get("dj_tags") or {}
         genres = annotations.get("genres")
         dj = dj_summary(annotations, embedded)
         if dj["bpm"] is None:
-            missing_bpm.add(recording.id)
+            missing_bpm.add(recording_id)
         else:
-            known_bpm.add(recording.id)
-        pin = revision.id in pin_ids
-        if revision.id in excluded or (
+            known_bpm.add(recording_id)
+        pin = revision_id in pin_ids
+        if revision_id in excluded or (
             not pin
             and (
-                recording.id in selected
+                recording_id in selected
                 or not matches(
                     rules,
-                    recording.artist,
+                    artist,
                     dj,
                     embedded.get("genres", []) if genres is None else genres,
                     annotations.get("tags") or [],
@@ -105,17 +124,19 @@ def selection(session, rules, *, pins=(), excludes=()):
             )
         ):
             continue
-        selected.add(recording.id)
+        selected.add(recording_id)
         track = {
-            "recording_id": recording.id,
-            "asset_revision_id": revision.id,
-            "artist": recording.artist,
-            "title": recording.title,
-            "version": recording.version,
+            "recording_id": recording_id,
+            "asset_revision_id": revision_id,
+            "artist": artist,
+            "title": title,
+            "version": version,
+            "ref": sha256[:12],
+            "properties": {"duration_seconds": properties.get("duration_seconds")},
             "dj": dj,
         }
         if pin:
-            pinned[revision.id] = track
+            pinned[revision_id] = track
         else:
             (unknown if order_value(track, rules.sort_by) is None else known).append(track)
     pinned_recordings = {track["recording_id"] for track in pinned.values()}

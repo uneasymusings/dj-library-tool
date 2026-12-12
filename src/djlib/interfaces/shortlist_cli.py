@@ -13,6 +13,7 @@ from djlib.application.prep_records import Records
 from djlib.application.shortlists import Shortlist, compare, shortlist
 from djlib.domain.errors import AppError
 from djlib.exporting.usb_transfer import publish
+from djlib.interfaces import terminal
 from djlib.interfaces.edit_audition import audition_page, edit_choice
 from djlib.interfaces.envelope import envelope
 from djlib.interfaces.gig_cli import crate, input_text
@@ -43,10 +44,18 @@ def register_shortlists(app, client, emit, handled, panel):
 
     @edits.command("search")
     @handled
-    def search(ctx: typer.Context, query: str):
+    def search(
+        ctx: typer.Context,
+        query: str,
+        limit: int | None = typer.Option(
+            None, min=1, help="Show up to 50 by default, all in JSON."
+        ),
+    ):
         """Find edit references by artist, title or mix name."""
         local = client(ctx)
-        params = {"query": query, "limit": 100}
+        if limit is None and not terminal.current().json:
+            limit = 50
+        params = {"query": query, "limit": min(limit or 100, 100)}
         rows = []
         while True:
             page = local.request("GET", "/library", params=params)["result"]
@@ -60,10 +69,10 @@ def register_shortlists(app, client, emit, handled, panel):
                 }
                 for r in page["tracks"]
             )
-            if not page["next_cursor"]:
+            if not page["next_cursor"] or (limit is not None and len(rows) >= limit):
                 break
             params["after"] = page["next_cursor"]
-        emit(envelope({"edits": rows}))
+        emit(envelope({"edits": rows[:limit], "total": page["total"]}))
 
     @edits.command("log")
     @handled

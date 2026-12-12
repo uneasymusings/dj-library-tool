@@ -28,6 +28,9 @@ def list_tracks(rows):
             + (f" ({r['version']})" if r["version"] else ""),
             "revision": r["asset_revision_id"],
             "bpm": r["dj"]["bpm"],
+            "key": r["dj"]["key"],
+            "ref": r.get("ref"),
+            "duration_seconds": r.get("properties", {}).get("duration_seconds"),
         }
         for r in rows
     ]
@@ -45,6 +48,18 @@ def changes(old, new):
             if r["revision"] in a and a[r["revision"]] != i
         ],
     }
+
+
+def rule_preview(doc, result):
+    rows = list_tracks(result["tracks"])
+    return envelope(
+        {
+            **{k: doc[k] for k in ("name", "rules", "pins", "excludes")},
+            **{k: result[k] for k in ("preview_id", "matched", "library_missing_bpm")},
+            **changes(doc["baseline"], rows),
+            "tracks": rows,
+        }
+    )
 
 
 def register_rules(app, client, emit, handled, panel):
@@ -88,6 +103,8 @@ def register_rules(app, client, emit, handled, panel):
                 r["asset_revision_id"] for r in gig["tracks"] if r["sha256"] in played
             )
 
+        preview = {}
+
         def save(old):
             if old is None and not new_rules:
                 raise AppError("RULE_REQUIRED", "Describe the playlist when creating a rule.")
@@ -100,12 +117,13 @@ def register_rules(app, client, emit, handled, panel):
                 else (old or {}).get("excludes", []),
             }
             doc["excludes"] = list(dict.fromkeys(doc["excludes"] + history_excludes))
-            result = selection(local, doc)
-            doc.setdefault("baseline", list_tracks(result["tracks"]))
+            preview.update(selection(local, doc))
+            if "baseline" not in doc:
+                doc["baseline"] = list_tracks(preview["tracks"])
             return doc
 
         doc = Records(ctx.obj, "rules").update(name, save)
-        emit(envelope({k: doc[k] for k in ("name", "rules", "pins", "excludes")}))
+        emit(rule_preview(doc, preview))
 
     @rules.command("list")
     @handled
@@ -118,18 +136,7 @@ def register_rules(app, client, emit, handled, panel):
     def review(ctx: typer.Context, name: str):
         """Re-evaluate against today's catalog and compare with the last edition."""
         doc = Records(ctx.obj, "rules").read(name)
-        result = selection(client(ctx), doc)
-        rows = list_tracks(result["tracks"])
-        emit(
-            envelope(
-                {
-                    "name": name,
-                    "preview_id": result["preview_id"],
-                    **changes(doc["baseline"], rows),
-                    "tracks": rows,
-                }
-            )
-        )
+        emit(rule_preview(doc, selection(client(ctx), doc)))
 
     @rules.command("freeze")
     @handled

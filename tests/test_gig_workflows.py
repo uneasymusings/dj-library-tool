@@ -28,6 +28,25 @@ def run(application):
     return call
 
 
+def test_operator_previews(application, library_http, audio_factory, run):
+    _, tracks = catalog(library_http, audio_factory)
+    result = run("edits", "search", "Original tone", "--limit", "1")
+    assert result["total"] == 2 and len(result["edits"]) == 1
+
+    def pretty(*args):
+        from tests.test_cli_ux import run as invoke
+
+        reply = invoke(*args, workspace=application.workspace.root, pretty=True)
+        assert reply.exit_code == 0, (reply.output, repr(reply.exception))
+        return reply.stdout
+
+    edits = pretty("edits", "search", "Original tone")
+    assert "edits audition" in edits and tracks[0]["sha256"][:12] in edits
+    preview = pretty("rules", "set", "Opener", "house tracks")
+    assert "118 BPM" in preview and "--preview-id" in preview
+    assert "No matches" in pretty("rules", "set", "Empty", "tracks at 200 BPM")
+
+
 def test_rules_preference_and_frozen_edition(library_http, audio_factory, run):
     paths, tracks = catalog(library_http, audio_factory)
     a, b = [r["sha256"][:12] for r in tracks]
@@ -40,8 +59,10 @@ def test_rules_preference_and_frozen_edition(library_http, audio_factory, run):
     edition = run("edits", "choose", b, a, "--crate", "last", "--save", "Gig edit")
     chosen = library_http.get("/collections/" + edition["collection_id"]).json()["result"]["tracks"]
     assert [r["sha256"][:12] for r in chosen] == [a]
-    run("rules", "set", "Residency", "house tracks sorted by BPM")
+    saved = run("rules", "set", "Residency", "house tracks sorted by BPM")
     first = run("rules", "review", "Residency")
+    assert saved == first
+    assert first["tracks"][0]["ref"] == a
     assert len(first["tracks"]) == 1
     run("rules", "set", "Residency", "--pin", b)
     second = run("rules", "review", "Residency")
@@ -178,6 +199,8 @@ def test_pair_inventory_full_mismatch_and_target_limits(tmp_path, monkeypatch, a
 
     Records(application.workspace, "gigs").update("Friday", lambda _: gig)
     monkeypatch.setattr(gig_cli, "inspect_device", mounted)
+    assert not run("gig", "check", "Friday", a, b, "--quick")["pair_verified"]
+    assert run("gig", "check", "Friday")["pair_verified"]
     assert run("gig", "check", "Friday", a, b)["pair_verified"]
     assert run("gig", "check", "Friday")["pair_verified"]
     assert run("gig", "status", "Friday")["main"] == "audio_recheck_needed"
@@ -190,6 +213,24 @@ def test_pair_inventory_full_mismatch_and_target_limits(tmp_path, monkeypatch, a
     assert not result["pair_verified"] and result["differences"] == [
         {"position": 1, "track": "song 0", "main": "matched", "backup": "unmatched"}
     ]
+    checked_backup = False
+
+    def disconnect_main(path):
+        nonlocal checked_backup
+        if Path(path) == b:
+            checked_backup = True
+        elif checked_backup:
+            raise OSError("Main drive disconnected")
+        return mounted(path)
+
+    with monkeypatch.context() as m:
+        m.setattr(gig_pair, "inspect_device", disconnect_main)
+        for _ in range(2):  # Disconnect during the first pass, then start without main.
+            partial = gig_pair.check_pair(gig, a, b)
+            assert not partial["pair_verified"] and partial["main"]["status"] == "unavailable"
+            assert partial["differences"] == [
+                {"position": 1, "track": "song 0", "main": "unchecked", "backup": "unmatched"}
+            ]
     gig["deck"] = "opus-quad"
     assert (
         "onelibrary_playlist_order_unverified" in gig_pair.check_pair(gig, a, b)["main"]["blockers"]
@@ -198,7 +239,7 @@ def test_pair_inventory_full_mismatch_and_target_limits(tmp_path, monkeypatch, a
         gig_pair.check_pair(gig, a, a)
 
 
-def test_incoming_purchase_fills_named_request(library_http, audio_factory, run):
+def test_incoming_purchase_fills_named_request(library_http, audio_factory, run, monkeypatch):
     request = library_http.post(
         "/requests",
         json={
@@ -219,6 +260,10 @@ def test_incoming_purchase_fills_named_request(library_http, audio_factory, run)
         == report["arrivals"][0]["asset_revision_id"]
     )
     assert not run("inbox", "check", "--set", "Want list")["newly_satisfied"]
+    from djlib.interfaces import inbox_cli
+
+    monkeypatch.setattr(inbox_cli, "recheck", lambda *_: pytest.fail("Reopened a completed set"))
+    assert not run("inbox", "check")["newly_satisfied"]
     assert not run("inbox", "remove", path.parent)["folders"]
 
 

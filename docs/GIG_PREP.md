@@ -4,7 +4,7 @@ These terminal workflows use the selected djlib workspace. Start with a scanned 
 
 ## Pick the edit
 
-Run `djlib edits search 'artist title'` to see file references, duration, tempo and key. Copy two references into the commands below in place of REF_A and REF_B.
+Run `djlib edits search 'artist title'` to see file references, duration, tempo and key. The terminal shows the first 50 files and a command to audition the first pair. Use `--limit` to change the count. JSON output includes all matches by default. Copy two references into the commands below in place of REF_A and REF_B.
 
 ```bash
 djlib edits audition REF_A REF_B
@@ -26,7 +26,7 @@ djlib rules freeze 'Warm-up' 'Friday warm-up'
 
 Each review runs the rule against the current catalog. The first saved selection is its baseline. Later reviews show additions, removals and moves since the last freeze. Pins take the first slots in the order supplied. Repeat `--pin` or `--exclude` to replace that list. Use `--clear-pins` or `--clear-excludes` to empty it. Pass a new prompt to edit the rule. Use `--model` with an installed Ollama model for free-form interpretation.
 
-A freeze creates an ordinary crate that can follow the existing rekordbox export workflow. Supply the review’s `--preview-id` to require exactly that selection.
+Both `rules set` and `rules review` show the selection and a freeze command. Replace the example crate name in that command and keep its `--preview-id` to require the order you saw. If the selection changes, review it again. A freeze creates an ordinary crate for the existing rekordbox export workflow.
 
 ## Check the main and backup USBs
 
@@ -39,7 +39,9 @@ djlib gig status 'Friday at Room 2'
 
 Freeze records the ordered file fingerprints, crate, venue, date and deck. When the player displays a different playlist name, pass its exact name with `--playlist`. To recreate that edition later, use `djlib gig crate 'Friday at Room 2'`. Each USB needs its own rekordbox export.
 
-Quick inventory counts candidate file sizes. Full readback checks native playlist order, hashes the referenced audio and reports the positions that failed on either stick. An extra entry, ambiguous playlist name, incompatible audio, or unknown required volume detail keeps the result open for review. The full result includes the time of the check and whether the OS identified separate physical disks. The command exits with code 4 for incomplete full verification. Once a full check has run, omit both paths to recheck the saved pair.
+Quick inventory counts candidate file sizes. Full readback checks native playlist order, hashes the referenced audio and reports the positions that failed on either stick. If a drive drops out, its positions show as unchecked alongside any mismatches on the other drive. An extra entry, ambiguous playlist name, incompatible audio, or unknown required volume detail keeps the result open for review.
+
+The full result includes the time of the check and whether the OS identified separate physical disks. The command exits with code 4 for incomplete full verification. Omit both paths to reuse the last full check’s pair, or the inventory pair if you have only run a quick check.
 
 Profiles cover CDJ-2000NXS, CDJ-3000, XDJ-RX3 and OPUS-QUAD. Native order readback currently supports the classic Device Library. An OPUS-QUAD OneLibrary export therefore requires a player-side check. Filesystem and partition information depends on the OS. Hardware playback and cues need a booth check even when file readback passes. `gig status` can flag a changed volume or library timestamp. A new full check supplies fresh audio evidence.
 

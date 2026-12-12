@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0a24.dev2 (unreleased)
+
+- Show the track order, edit references, changes and a freeze command as soon as you save a rule.
+- Read fewer catalog fields when building a playlist. Show total playing time and switch tempo direction in the browser without a second model request.
+- Keep track-level mismatches visible when one USB is unavailable. Recheck the main drive’s identity after reading the backup.
+- Limit terminal edit searches to the first 50 results by default and skip completed sets during inbox checks.
+
 ## 0.1.0a24.dev1 (unreleased)
 
 - Freeze exact gig editions, verify both USB exports against one running order and check the age and identity of the last readback.

@@ -92,18 +92,47 @@ def check_pair(gig, main, backup, quick=False, *, progress=None):
             raise AppError(
                 "SAME_VOLUME", "The two paths identify the same volume or physical disk."
             )
-    differences = []
-    if all("unmatched_positions" in side for side in sides.values()):
-        main_missing, backup_missing = (set(side["unmatched_positions"]) for side in sides.values())
-        differences = [
-            {
-                "position": i,
-                "track": gig["tracks"][i - 1]["label"],
-                "main": "unmatched" if i in main_missing else "matched",
-                "backup": "unmatched" if i in backup_missing else "matched",
+    # Hashing the backup can take minutes. Don't report success for a removed
+    # main drive or a library that was re-exported in the meantime.
+    if "identity" in a:
+        try:
+            current = inspect_device(a["volume"])
+            identity = current["volume_identity"]
+            if (
+                not current["is_mount_point"]
+                or not current["volume_unchanged"]
+                or identity.get("value") != a["identity"]
+                or identity.get("stat_device") != a["device"]
+                or usb_check.library_state(Path(a["volume"])) != a["library_stamp"]
+            ):
+                raise AppError("DEVICE_CHANGED", "Main USB changed during backup check. Retry.")
+        except (AppError, OSError) as exc:
+            sides["main"] = a = {
+                "volume": a["volume"],
+                "status": "unavailable",
+                "message": str(exc),
             }
-            for i in sorted(main_missing | backup_missing)
-        ]
+
+    misses = {
+        role: set(side["unmatched_positions"])
+        for role, side in sides.items()
+        if "unmatched_positions" in side
+    }
+
+    def outcome(role, position):
+        if role not in misses:
+            return "unchecked"
+        return "unmatched" if position in misses[role] else "matched"
+
+    differences = [
+        {
+            "position": i,
+            "track": gig["tracks"][i - 1]["label"],
+            "main": outcome("main", i),
+            "backup": outcome("backup", i),
+        }
+        for i in sorted(set().union(*misses.values()))
+    ]
     issues = [
         {"track": row["label"], "issues": row["deck_issues"]}
         for row in gig["tracks"]

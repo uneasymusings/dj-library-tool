@@ -113,6 +113,14 @@ def test_model_interprets_only_prompt_and_rejects_malformed_response(monkeypatch
         interpret(prompt)
 
 
+def test_sort_my_tracks_and_compact_bpm():
+    assert interpret(PlaylistPrompt(prompt="sort my tracks by BPM")).genre is None
+    rules = interpret(PlaylistPrompt(prompt="sort my house tracks by BPM fastest first"))
+    assert rules.genre == "house" and rules.descending
+    rules = interpret(PlaylistPrompt(prompt="20 house tracks 118–124bpm"))
+    assert (rules.bpm_min, rules.bpm_max) == (118, 124)
+
+
 def test_plain_language_playlist_request_includes_direction_and_limit():
     rules = interpret(
         PlaylistPrompt(

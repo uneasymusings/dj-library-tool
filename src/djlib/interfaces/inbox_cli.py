@@ -231,6 +231,13 @@ def register_inbox(app, client, emit, handled, panel):
                 params["after"] = page["next_cursor"]
         matches, errors = [], []
         for row in sets:
+            counts = row.get("counts")
+            if counts and not any(
+                counts.get(k, 1) for k in ("missing", "other_mix", "maybe", "to_check")
+            ):
+                # Only satisfied tracks and unidentified IDs remain. Neither can
+                # be filled by refreshing named requests.
+                continue
             try:
                 added = recheck(local, row["request_id"])
                 matches.extend({"set": row["name"], **track} for track in added)

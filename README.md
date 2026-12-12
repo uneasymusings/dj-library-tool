@@ -57,7 +57,9 @@ The smart playlist, gig prep and USB transfer commands below are available in th
 
 ## Build a smart playlist
 
-Open **Crates → Make a smart playlist** in `djlib ui`. Try “20 house tracks from 118 to 126 BPM, sorted by BPM”. Review the rules and track order, then name and save the crate. For a free-form request, ask your connected DJ assistant or enter an installed Ollama model on the playlist page. Basic requests work offline.
+Open **Crates → Make a smart playlist** in `djlib ui`. Try “20 house tracks from 118 to 126 BPM, sorted by BPM”. Check the track order and total playing time when all durations are known. **Fastest first** and **Slowest first** sort all matches before taking the first 20, so switching direction can change which tracks make the cut. Review the selection, then name and save the crate.
+
+Basic requests work offline. For a free-form request, ask your connected DJ assistant or enter an installed Ollama model on the playlist page. Changing the tempo order reuses the filters without calling the model again.
 
 ```bash
 djlib playlist '20 house tracks from 118 to 126 BPM, sorted by BPM' --save 'Friday warm-up'
@@ -69,7 +71,7 @@ The development build adds a weekly prep workflow. Save a rule once, review the 
 
 ```bash
 djlib rules set 'Room 2 opener' '20 house tracks from 118 to 126 BPM, sorted by BPM'
-djlib rules review 'Room 2 opener'
+# Use rules review later to see what changed since the last edition.
 djlib rules freeze 'Room 2 opener' 'Friday opener'
 djlib gig freeze 'Friday at Room 2' --crate 'Friday opener' --venue 'Room 2' --date 2026-12-11 --deck cdj-3000
 ```

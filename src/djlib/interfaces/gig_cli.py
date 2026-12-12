@@ -143,8 +143,9 @@ def register_gig(app, client, emit, handled, panel):
         store = Records(ctx.obj, "gigs")
         record = store.read(name)
         previous = record.get("last_check", {})
-        if main is None and backup is None and previous:
-            main, backup = (Path(previous[role]["volume"]) for role in ("main", "backup"))
+        prior_paths = previous or record.get("last_inventory")
+        if main is None and backup is None and prior_paths:
+            main, backup = (Path(prior_paths[role]["volume"]) for role in ("main", "backup"))
         if main is None or backup is None:
             raise AppError("PAIR_REQUIRED", "Pass both USB mount paths for the first full check.")
         term = terminal.current()
