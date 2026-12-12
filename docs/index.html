@@ -1,2 +1,122 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>djlib demo</title><meta http-equiv="refresh" content="0;url=preview/"><a href="preview/">Open the djlib demo</a></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>djlib — Match a DJ tracklist to your music and build a rekordbox crate</title>
+<meta name="description" content="Compare a DJ set or playlist CSV with your local music. Spot alternate edits, copy missing tracks and build a crate in set order. Free and open source.">
+<link rel="canonical" href="https://uneasymusings.github.io/dj-library-tool/">
+<meta property="og:title" content="Which tracks do you already own?">
+<meta property="og:description" content="Try an eight-track Four Tet example. See which edits make the crate with djlib, a free local tool for rekordbox DJs.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://uneasymusings.github.io/dj-library-tool/">
+<meta property="og:image" content="https://uneasymusings.github.io/dj-library-tool/images/review-page-gray-set.jpg">
+<meta property="og:image:alt" content="djlib review of a Four Tet set with four matches, two other mixes and two missing tracks">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e7e7e3;color:#252622;font:17px/1.55 Arial,Helvetica,sans-serif}
+header,main,footer{width:min(1140px,90%);margin:auto}
+header,nav,footer,.actions,.controls{display:flex;align-items:center;gap:1.4rem;flex-wrap:wrap}
+header,footer,.controls{justify-content:space-between}
+header{padding:1.3rem 0;border-bottom:1px solid #b3b4ad}
+.brand,small,code,.status,.controls{font-family:ui-monospace,Menlo,monospace}
+.brand{font-weight:bold;font-size:1.45rem;letter-spacing:-.05em}
+.brand::before{content:"";display:inline-block;width:.49em;height:.92em;margin-right:.35em;background:#b44321;vertical-align:-.06em}
+a{color:inherit;text-underline-offset:4px}a:hover{color:#92391e}
+nav,footer{font-size:.92rem}
+.hero{display:grid;grid-template-columns:1fr 1.15fr;gap:6%;align-items:center;padding:clamp(3rem,8vw,7rem) 0}
+h1,h2,p{margin:0}
+h1{font-size:clamp(2.9rem,5.1vw,4.15rem);line-height:1.02;letter-spacing:-.056em;text-wrap:balance}
+h2{font-size:clamp(1.8rem,3.4vw,2.8rem);letter-spacing:-.035em;line-height:1.12}
+p{margin-top:1.1rem;max-width:52ch}
+small{display:block;font-size:.78rem;color:#565751;margin-top:1rem}
+.actions{margin-top:1.65rem}
+.primary,button{background:#30312e;color:white;border:1px solid #232420;border-radius:4px;padding:.76rem 1rem;text-decoration:none;font:bold .94rem/1.4 Arial,sans-serif;cursor:pointer}
+.primary:hover,button:hover{background:#9b3719;color:white}
+figure{margin:0;min-width:0}
+.console{background:#f7f7f4;border:1px solid #92948c;box-shadow:0 12px 32px #22231f12;border-radius:5px;overflow:hidden}
+.controls{background:#d5d6d0;padding:1rem;font-size:.81rem;gap:.25rem}
+.bar{display:flex;margin:1.15rem 1rem .7rem;gap:3px}
+.bar i{height:11px;flex:1;background:#517754}
+.bar i:nth-child(5),.bar i:nth-child(6){background:#a05345}
+.bar i:nth-child(n+7){background:#967339}
+.metrics{padding:0 1rem 1rem;display:flex;flex-wrap:wrap;gap:.9rem;font-size:.9rem;font-weight:600}
+.owned{color:#305b37}.other{color:#765012}.missing{color:#8a3527}
+table{border-collapse:collapse;width:100%;font-size:.9rem;line-height:1.35}
+td{padding:.76rem 1rem;border-top:1px solid #d0d1cb}
+td:last-child{text-align:right;font-size:.77rem;white-space:nowrap;padding-left:0}
+td:first-child{font-variant-numeric:tabular-nums;width:2rem;color:#66675e;padding-right:0}
+td span{display:block;color:#66675e;font-size:.82rem}
+figcaption{font-size:.88rem;margin-top:1rem;color:#53544e}
+section+section{border-top:1px solid #b3b4ad;padding:3.25rem 0}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:6%}
+ol{margin:0;padding-left:1.3rem}li+li{margin-top:1rem}
+code{display:block;font-size:.85rem;overflow-wrap:anywhere;background:#f7f7f4;border:1px solid #c4c5bf;padding:1rem;margin:1rem 0 .7rem;user-select:all}
+button{font-size:.84rem;padding:.5rem .8rem}
+footer{border-top:1px solid #b3b4ad;padding:1.5rem 0 3rem}
+@media(max-width:850px){.hero,.steps{grid-template-columns:1fr;gap:2.2rem}.hero{padding:2.5rem 0}header,nav{gap:1rem}td{padding:.72rem}.actions{gap:1rem}h1{max-width:14ch}}
+@media(max-width:400px){header,nav{gap:.7rem}nav{font-size:.83rem}td{padding:.65rem .55rem}.metrics{gap:.55rem;font-size:.82rem}}
+</style>
+</head>
+<body>
+<header><span class="brand">djlib</span><nav><a href="preview/">Demo</a><a href="#install">Install</a><a href="https://github.com/uneasymusings/dj-library-tool">GitHub ↗</a></nav></header>
+<main>
+<section class="hero">
+<div>
+<h1>Which tracks do you already own?</h1>
+<p>Paste a DJ tracklist or import a playlist CSV. djlib checks the artist, title and mix against your files, flags alternate edits and builds a crate in set order.</p>
+<div class="actions"><a class="primary" href="preview/">Try the Four Tet demo →</a><a href="#install">Use my library</a></div>
+<small>Free and open source · No account required</small>
+</div>
+<figure>
+<div class="console">
+<div class="controls"><strong>Four Tet / Lollapalooza 2024</strong><span>8 tracks</span></div>
+<div class="bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="metrics"><span class="owned">4 owned</span><span class="other">2 other mixes</span><span class="missing">2 missing</span></div>
+<table aria-label="Three results from the sample library">
+<tr><td>02</td><td><b>Flight FM</b><span>Joy Orbison</span></td><td class="status owned">✓ Owned</td></tr>
+<tr><td>05</td><td><b>Hush</b><span>Borne &amp; Alexis B</span></td><td class="status missing">× Missing</td></tr>
+<tr><td>07</td><td><b>Goblin (Hamdi Edit)</b><span>Coki · Library has Goblin</span></td><td class="status other">≈ Other mix</td></tr>
+</table>
+</div>
+<figcaption>The sample library has the original “Goblin.” The Hamdi Edit stays out of the crate. <a href="preview/#/collections/collection_5356ed2eac8d4027b4c0b5406a1842c6">See the four matches →</a></figcaption>
+</figure>
+</section>
+<section class="steps" id="install">
+<div>
+<h2>Check your first three tracks</h2>
+<p>Start with a small folder you know well. The scan reads your music in place. Your catalog stays on your computer.</p>
+<p><a href="https://github.com/uneasymusings/dj-library-tool/blob/main/docs/INSTALL.md">Windows and manual setup ↗</a></p>
+</div>
+<div>
+<ol>
+<li>On Mac or Linux, paste this into Terminal.
+<code id="command">curl -LsSf https://raw.githubusercontent.com/uneasymusings/dj-library-tool/main/install.sh | DJLIB_PLUGIN=0 sh</code>
+<button type="button" id="copy">Copy install command</button> <span id="copied" role="status"></span>
+<small>Installs djlib and dependencies, with assistant plugins skipped. <a href="https://github.com/uneasymusings/dj-library-tool/blob/main/install.sh">Read the installer</a></small></li>
+<li>Choose your music folder. When the scan ends, run <strong>djlib ui</strong>. Choose <strong>Import playlist or tracklist</strong>.</li>
+<li>Paste three lines in <strong>Artist - Title (Mix)</strong> format. Include a different edit of a song you own. Preview, check against your music and open the set to build your crate.</li>
+</ol>
+<p>On macOS you can send the crate to rekordbox, export it and check the USB files and playlist order. Test playback on your player before a gig.</p>
+</div>
+</section>
+</main>
+<footer><a href="https://github.com/uneasymusings/dj-library-tool/issues/new?template=first-crate.yml">Did the right edits make your crate? Send feedback ↗</a><a href="https://github.com/uneasymusings/dj-library-tool/releases/tag/v0.1.0a23">Alpha release · a23</a></footer>
+<script>
+document.getElementById("copy").addEventListener("click", async () => {
+  const code = document.getElementById("command");
+  const status = document.getElementById("copied");
+  try {
+    await navigator.clipboard.writeText(code.textContent);
+    status.textContent = "Copied";
+  } catch {
+    const selection = window.getSelection();
+    selection.selectAllChildren(code);
+    status.textContent = "Select Copy to finish";
+  }
+});
+</script>
+</body>
+</html>

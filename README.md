@@ -1,16 +1,18 @@
-# djlib
+# djlib · DJ tracklist matcher for rekordbox
 
 [![Tests, quality, and packaging](https://github.com/uneasymusings/dj-library-tool/actions/workflows/quality.yml/badge.svg)](https://github.com/uneasymusings/dj-library-tool/actions/workflows/quality.yml)
 
-**Check a DJ tracklist against your music. Build a crate in set order.**
+**Which tracks do you already own, and are they the right edits?**
 
-A local tool for rekordbox DJs. See which exact recordings you own, find missing tracks, and prepare your next set. Use the terminal or the small light-gray review page. No account required.
+Paste a tracklist or import a playlist CSV. djlib checks artist, title and mix against your local files, flags other versions, and builds a crate from matches in set order. Free and open source. Your catalog stays on your computer.
 
-[Try the demo](https://uneasymusings.github.io/dj-library-tool/preview/) · [Install](#install) · [Quick start](docs/QUICKSTART.md)
+[**Try the Four Tet demo**](https://uneasymusings.github.io/dj-library-tool/preview/) · [Install](#install) · [First crate guide](https://uneasymusings.github.io/dj-library-tool/#install)
+
+Look at track 7. The sample library has Coki’s *Goblin*. The set calls for the *Hamdi Edit*, so djlib flags the other mix and leaves it out. Open the crate to see which four tracks made it.
 
 ## From tracklist to crate
 
-**A 15-second terminal walkthrough.** Check a tracklist, then inspect the crate:
+Watch the 15-second walkthrough or [open the sample library](https://uneasymusings.github.io/dj-library-tool/preview/).
 
 [![Four Tet terminal walkthrough: check eight tracks, then inspect the four-track crate](docs/images/demo/four-tet.gif)](https://github.com/uneasymusings/dj-library-tool/releases/download/v0.1.0a22/gray-demo-four-tet.mp4)
 
@@ -31,7 +33,7 @@ In Terminal on macOS or Linux:
 curl -LsSf https://raw.githubusercontent.com/uneasymusings/dj-library-tool/main/install.sh | sh
 ```
 
-Choose your music folder when asked. djlib indexes it in place; your files stay where they are. On a Mac with Homebrew, missing audio helpers are installed too. The final setup check shows anything else needed. [Windows and manual installation](docs/INSTALL.md#by-hand-and-on-windows).
+Start with a small folder containing a few tracks you know. djlib indexes files in place. The installer sets up uv, adds plugins to supported AI assistants if present, and uses Homebrew for missing media helpers when available. [Windows, manual installation and plugin controls](docs/INSTALL.md).
 
 Then open your library:
 
@@ -50,6 +52,8 @@ Choose **Import playlist or tracklist**, paste your tracks or select a CSV, and 
 Already use the terminal? Copy a tracklist, then run `djlib set paste` on a Mac. A saved text file works on every platform. `djlib crate last` shows the next unfinished prep step; `djlib upgrade` updates the installed tool.
 
 The catalog and background jobs stay on your computer. Scans reuse unchanged files, and interrupted jobs can resume. Set identification contacts the chosen web providers; an hour-long mix usually takes 5–10 minutes, sometimes longer. [Workflow details](docs/QUICKSTART.md).
+
+The smart playlist, gig prep and USB transfer commands below are available in the development build. The installer above delivers the published alpha.
 
 ## Build a smart playlist
 
@@ -88,6 +92,11 @@ djlib usb merge "/Volumes/Guest USB" "/Volumes/Set USB"
 ```
 
 Merge reuses byte-identical music and rebuilds supported source playlists as portable M3U8 files. Import those playlists in rekordbox for native player export. [Transfer and playlist details](docs/QUICKSTART.md#copy-or-merge-a-usb-library)
+
+## Help test djlib
+
+Try three lines from a set you know, including one alternate mix. Did the right versions make the crate? [Tell us what happened](https://github.com/uneasymusings/dj-library-tool/issues/new?template=first-crate.yml). Use made-up track names for private edits.
+
 
 ## For developers
 
