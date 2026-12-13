@@ -983,9 +983,24 @@ async function library() {
         tray.replaceChildren();
       } }, "Clear")]));
   }
+  const sync = h("button", { type: "button" }, "Read rekordbox BPM and cues");
+  const feedback = h("div", { role: "status" });
+  sync.addEventListener("click", async () => {
+    if (sync.disabled) return;
+    sync.disabled = true;
+    feedback.replaceChildren(notice("info", "Reading local analysis files…"));
+    try {
+      const report = await api("/analysis/rekordbox", { method: "POST", body: {} });
+      feedback.replaceChildren(notice("ok", [
+        report.matched + " matched by filename · " + report.ambiguous + " ambiguous · " + report.unmatched + " unmatched. ",
+        h("a", { href: "#/smart-playlist" }, "Make a smart playlist")]));
+      await load(input.value.trim());
+    } catch (error) { feedback.replaceChildren(errorNotice(error)); }
+    finally { sync.disabled = false; }
+  });
   view.append(h("div", { class: "head" }, h("div", null, h("h1", null, "Library"), subtitle), input),
-    h("div", { class: "workflow-buttons" }, localMode() ? scanLink() : null,
-      h("a", { href: "#/jobs" }, "View jobs")), tray, results);
+    h("div", { class: "workflow-buttons" }, localMode() ? [scanLink(), sync, h("a", { href: "#/jobs" }, "View jobs")] : null),
+    feedback, tray, results);
   let pending = 0;
 
   async function load(query) {
@@ -1006,9 +1021,8 @@ async function library() {
       // BPM and key come from rekordbox's analysis, once djlib has read it.
       const unread = !query && tracks.length && !tracks.some((t) => t.dj?.bpm || t.dj?.key);
       results.replaceChildren(...[
-        unread ? h("div", { class: "hint-box" },
-          h("p", { class: "hint" }, "No BPM or key yet. To read them from rekordbox's analysis, run:"),
-          copyable(commandText("rekordbox", "sync"))) : null,
+        unread && localMode() ? h("div", { class: "hint-box" },
+          h("p", { class: "hint" }, "No BPM or key on these tracks yet. Scan tagged files or read BPM and cues after analysis in rekordbox.")) : null,
         tracks.length ? libraryTable(tracks, { compare }) : none,
         tracks.length ? h("p", { class: "muted more" }, `${number(tracks.length)} of ${plural(total, "track")}`) : null,
         after ? h("button", { type: "button", class: "more", onclick: () => page().catch(show) }, "Load more") : null,

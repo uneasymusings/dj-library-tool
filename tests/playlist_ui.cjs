@@ -153,6 +153,42 @@ vm.runInContext(`
     if (write() || confirmed.confirmation !== "approved" || confirmed.destination !== "Backup") {
       throw Error("Did not apply the reviewed transfer");
     }
+    let syncs = 0;
+    api = async (path, opts) => {
+      if (path === "/analysis/rekordbox" && opts.method === "POST") {
+        syncs++;
+        return {matched:1,ambiguous:0,unmatched:1};
+      }
+      return {tracks:[],total:0};
+    };
+    const localLibrary = await library();
+    await localLibrary.querySelectorAll("button").find(b => b.children[0] === "Read rekordbox BPM and cues").handlers.click();
+    if (syncs !== 1 || !textOf(localLibrary).includes("1 matched by filename")) throw Error("Analysis failed");
+    deck.isConnected = true;
+    deck.scrollIntoView = () => {};
+    let custom;
+    api = async (path, opts) => {
+      if (path.endsWith("/edition")) {
+        custom = opts.body;
+        return {collection_id:"my-edits"};
+      }
+      if (path.endsWith("/audio")) return path;
+      if (path.startsWith("/prep/revisions")) return {sha256:"abc123",properties:{},dj:{},locations:[]};
+      return {name:"My set", revision:3, total_items:2, crate:{tracks:1,collection_id:"old",current:false},
+        items:[{input:{artist:"DJ",title:"One"},state:"satisfied",position:1,item_id:"item1",accepted:a},
+          {input:{artist:"DJ",title:"Song"},state:"missing",position:2,item_id:"item2",
+            candidates:[{...b,identity_match:"different_version"}]}]};
+    };
+    const set = await requestDetail("request_test");
+    if (!textOf(set).includes("Update crate")) throw Error("Wrong version reused because counts were equal");
+    set.querySelectorAll("button").filter(el => el.children[0] === "Listen")[1].handlers.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const pick = listening.querySelectorAll("button").find(el => el.children[0] === "Use in separate crate");
+    pick.handlers.click({currentTarget:pick});
+    if (custom) throw Error("Picking an alternate should only stage it");
+    await set.querySelectorAll("form")[0].handlers.submit({preventDefault(){}});
+    if (custom.revision !== 3 || custom.alternates.item2 !== "two" ||
+        location.hash !== "#/collections/my-edits") throw Error("Wrong alternate saved");
     return "passed";
   })();
 `, context);
