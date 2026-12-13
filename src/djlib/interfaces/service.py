@@ -7,6 +7,8 @@ import logging
 import os
 import secrets
 import socket
+import subprocess
+import sys
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -230,6 +232,37 @@ def create_app(
         return envelope(
             {"workspace_id": config.workspace_id, "allowed_roots": config.allowed_roots}
         )
+
+    @app.get("/ui/options")
+    def ui_options():
+        return envelope({"folder_picker": sys.platform == "darwin"})
+
+    @app.post("/ui/folder")
+    def pick_folder():
+        if sys.platform != "darwin":
+            raise AppError("UNSUPPORTED", "Paste the full path to your music folder.")
+        try:
+            result = subprocess.run(
+                [
+                    "/usr/bin/osascript",
+                    "-l",
+                    "JavaScript",
+                    "-e",
+                    "const app = Application.currentApplication();"
+                    "app.includeStandardAdditions = true;"
+                    'app.chooseFolder({withPrompt: "Choose music for djlib to scan"}).toString()',
+                ],
+                capture_output=True,
+                text=True,
+                timeout=180,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise AppError("PICKER_FAILED", "Paste the full path to your music folder.") from exc
+        if result.returncode:
+            if "(-128)" in result.stderr or "User canceled" in result.stderr:
+                return envelope({"path": None})
+            raise AppError("PICKER_FAILED", "Paste the full path to your music folder.")
+        return envelope({"path": result.stdout.rstrip("\n")})
 
     @app.post("/roots")
     async def add_roots(body: RootsRequest):

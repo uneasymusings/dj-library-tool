@@ -86,6 +86,21 @@ vm.runInContext(`
     await smart.querySelectorAll("form")[1].handlers.submit({preventDefault(){}});
     if (submitted.preview_id !== "resorted" || !submitted.rules.descending || submitted.name !== "Warm-up" ||
         location.hash !== "#/collections/collection_smart") throw Error("Wrong smart crate saved");
+    globalThis.crypto = {randomUUID: () => "fresh-scan"};
+    const scans = [];
+    api = async (path, options) => {
+      if (path === "/ui/options") return {folder_picker: true};
+      if (path === "/ui/folder") return {path: "/DJ Music"};
+      if (path === "/roots" && !options) return {allowed_roots: []};
+      scans.push([path, options.body]);
+      return {state: "completed", outcome: "complete"};
+    };
+    const scan = await scanFolder();
+    await scan.querySelectorAll("button")[0].handlers.click();
+    if (scans.length) throw Error("Picking a folder must not start a scan");
+    await scan.querySelectorAll("form")[0].handlers.submit({preventDefault(){}});
+    if (scans[0][0] !== "/roots" || scans[0][1].paths[0] !== "/DJ Music" ||
+        scans[1][0] !== "/scans" || scans[1][1].path !== "/DJ Music") throw Error("Wrong scan path");
     return "passed";
   })();
 `, context);

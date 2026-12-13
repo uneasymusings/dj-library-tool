@@ -755,7 +755,7 @@ async function overview() {
   if (!library.total) {
     view.append(
       h("p", { class: "sub" }, "Nothing indexed yet."),
-      empty("Index a music folder from a terminal, then come back here:", copyable(commandText("scan"))),
+      scanLink(),
     );
   } else {
     view.append(h("p", { class: "summary" },
@@ -800,6 +800,71 @@ function libraryTable(tracks, { numbered = false } = {}) {
   );
 }
 
+function localMode() {
+  return state.token !== "public-demo-only";
+}
+
+function scanLink() {
+  return h("a", { class: "button", href: "#/scan" }, "Scan a music folder");
+}
+
+async function scanFolder() {
+  const [roots, options] = await Promise.all([api("/roots"), api("/ui/options")]);
+  const path = h("input", { id: "music-path", type: "text", required: true,
+    placeholder: "Full path to your music folder", autocomplete: "off" });
+  const status = h("div", { role: "status" });
+  const browse = h("button", { type: "button" }, "Choose folder…");
+  const start = h("button", { type: "submit", class: "primary" }, "Allow and scan folder");
+  const saved = roots.allowed_roots.map(folder => h("button", {
+    type: "button", class: "folder-path", onclick: () => { path.value = folder; status.replaceChildren(); }
+  }, folder));
+  const lock = busy => {
+    for (const field of [browse, path, start, ...saved]) field.disabled = busy;
+  };
+  browse.addEventListener("click", async () => {
+    lock(true);
+    status.replaceChildren();
+    try {
+      const selected = await api("/ui/folder", { method: "POST" });
+      if (selected.path) path.value = selected.path;
+    } catch (error) { status.replaceChildren(errorNotice(error)); }
+    finally { lock(false); }
+  });
+  const form = h("form", { class: "playlist-form" },
+    saved.length ? [h("h2", null, "Scan again"), saved] : null,
+    h("label", { for: "music-path" }, "Music folder"),
+    options.folder_picker ? browse : null, path,
+    h("p", { class: "hint" }, "This gives djlib ongoing read access to the folder and its subfolders. Your music stays in place. Start with a small collection you know."),
+    h("div", { class: "workflow-buttons" }, start), status);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (start.disabled || !path.value.trim()) return;
+    lock(true);
+    const folder = path.value.trim();
+    status.replaceChildren(notice("info", "Checking folder…"));
+    try {
+      await api("/roots", { method: "POST", body: { paths: [folder] } });
+      let job = await api("/scans", { method: "POST", body: { path: folder, idempotency_key: crypto.randomUUID() } });
+      while (ACTIVE.has(job.state)) {
+        status.replaceChildren(notice("info", ["Scanning… ", countsText(job.counts || {}),
+          " You can leave this page. ", h("a", { href: "#/jobs" }, "View jobs")]));
+        await new Promise(resolve => setTimeout(resolve, 1200));
+        if (location.hash !== "#/scan") return;
+        job = await api("/jobs/" + encodeURIComponent(job.job_id));
+      }
+      const complete = job.state === "completed" && job.outcome === "complete";
+      status.replaceChildren(notice(complete ? "ok" : "warn", [
+        complete ? "Scan complete. " : "Some files may need attention. ",
+        countsText(job.counts || {}), " ", h("a", { href: "#/jobs" }, "View jobs")]),
+        h("div", { class: "workflow-buttons" },
+          h("a", { href: "#/library", class: "button" }, "Review library"),
+          h("a", { href: "#/import", class: "button primary" }, "Import playlist or tracklist")));
+    } catch (error) { status.replaceChildren(errorNotice(error)); }
+    finally { lock(false); }
+  });
+  return h("section", null, crumb("#/library", "Library"), pageHead("Scan a music folder"), form);
+}
+
 async function library() {
   const view = h("section");
   const input = h("input", {
@@ -811,7 +876,9 @@ async function library() {
   });
   const subtitle = h("p", { class: "sub" }, "Type words from the artist, title or mix; every word must match.");
   const results = h("div");
-  view.append(h("div", { class: "head" }, h("div", null, h("h1", null, "Library"), subtitle), input), results);
+  view.append(h("div", { class: "head" }, h("div", null, h("h1", null, "Library"), subtitle), input),
+    h("div", { class: "workflow-buttons" }, localMode() ? scanLink() : null,
+      h("a", { href: "#/jobs" }, "View jobs")), results);
   let pending = 0;
 
   async function load(query) {
@@ -828,7 +895,7 @@ async function library() {
       if (!query && total) subtitle.textContent = `${plural(total, "track")}. Type words from the artist, title or mix; every word must match.`;
       const none = query
         ? empty(`No tracks match “${query}”.`)
-        : empty("No tracks yet. Index your music folder from a terminal:", copyable(commandText("scan")));
+        : empty("No tracks yet. Scan a music folder to get started.");
       // BPM and key come from rekordbox's analysis, once djlib has read it.
       const unread = !query && tracks.length && !tracks.some((t) => t.dj?.bpm || t.dj?.key);
       results.replaceChildren(...[
@@ -1091,13 +1158,14 @@ async function crateWorkflow(collectionId) {
 async function setsList() {
   const first = await api("/requests", { params: { limit: 50 } });
   if (!first.requests.length) {
-    return h("section", null, pageHead("Sets"),
-      h("a", { class: "button primary", href: "#/import" }, "Import playlist or tracklist"), empty(
-      "No sets yet. Copy a set's link or tracklist, then run this in a terminal:",
-      copyable(commandText("set", "paste")),
-      "Or check the songs you Shazamed:",
-      copyable(commandText("shazam", "status")),
-    ));
+    const library = await api("/library", { params: { limit: 1 } });
+    return h("section", null, pageHead("Prepare your first set",
+      library.total ? plural(library.total, "track") + " in your library." : "Start with a small folder of music."),
+      h("div", { class: "crate-workflow" }, h("h2", null, "From tracklist to USB"),
+        h("p", null, "Scan your music, check a playlist or pasted tracklist, then review the edits before building a crate."),
+        h("div", { class: "workflow-buttons" }, scanLink(),
+          h("a", { class: "button primary", href: "#/import" }, "Import playlist or tracklist"),
+          h("a", { href: "#/smart-playlist" }, "Make a smart playlist"))));
   }
   const list = h("ol", { class: "sets" });
   const more = h("div");
@@ -1117,8 +1185,7 @@ async function setsList() {
         onclick: () => api("/requests", { params: { limit: 50, after: reply.next_cursor } })
           .then(show).catch((error) => more.replaceChildren(errorNotice(error))),
       }, "Load more")
-      : h("p", { class: "hint" }, "Check another set: copy its link or tracklist, then run ",
-        h("code", { class: "inline" }, commandText("set", "paste"))));
+      : h("p", { class: "hint" }, "Check another set by importing a playlist or pasting a tracklist."));
     eachLimited(rows, 4, (row) => row.fill());
   };
   show(first);
@@ -1759,6 +1826,7 @@ const ROUTES = [
   [/^#\/collections$/, "collections", collectionsList],
   [/^#\/collections\/([\w-]+)$/, "collections", collectionDetail],
   [/^#\/library$/, "library", library],
+  [/^#\/scan$/, "library", scanFolder],
   [/^#\/overview$/, null, overview],
   [/^#\/deliveries$/, null, deliveriesList],
   [/^#\/deliveries\/([\w-]+)$/, null, deliveryDetail],
