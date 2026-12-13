@@ -33,7 +33,7 @@ class ApiError extends Error {
   }
 }
 
-async function api(path, { method = "GET", body, params } = {}) {
+async function api(path, { method = "GET", body, params, audio = false, signal } = {}) {
   if (!state.token) throw new ApiError("AUTH_REQUIRED", "Missing access link.", 401);
   const url = new URL(path, location.origin);
   for (const [key, value] of Object.entries(params || {})) {
@@ -47,7 +47,7 @@ async function api(path, { method = "GET", body, params } = {}) {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
-      cache: "no-store",
+      cache: "no-store", signal,
     });
   } catch {
     throw new ApiError(
@@ -55,6 +55,9 @@ async function api(path, { method = "GET", body, params } = {}) {
       "The background service is not running. Run djlib ui in a terminal to start it.",
       0,
     );
+  }
+  if (audio && response.ok && response.headers.get("Content-Type")?.startsWith("audio/")) {
+    return response.blob();
   }
   let reply;
   try {
@@ -770,7 +773,92 @@ async function overview() {
   return view;
 }
 
-function libraryTable(tracks, { numbered = false } = {}) {
+let listening = null;
+
+function listenTo(tracks, { requested, select } = {}) {
+  if (!tracks.length) return;
+  listening?.close();
+  const dialog = h("dialog", { class: "audition", "aria-labelledby": "listen-title" });
+  listening = dialog;
+  const slots = [];
+  function release(slot) {
+    slot.controller?.abort();
+    slot.player?.pause();
+    if (slot.url) URL.revokeObjectURL(slot.url);
+    slot.url = null;
+    slot.player = null;
+  }
+  dialog.addEventListener("close", () => {
+    slots.forEach(release);
+    if (listening === dialog) listening = null;
+    dialog.remove();
+  });
+  const decks = h("div", { class: "decks" });
+  dialog.append(h("div", { class: "head" },
+    h("h2", { id: "listen-title" }, tracks.length > 1 ? "Compare edits" : "Listen to local file"),
+    h("button", { type: "button", onclick: () => dialog.close() }, "Close")),
+    requested ? h("p", null, "Requested · ", trackLabel(requested)) : null, decks);
+  document.body.append(dialog);
+  dialog.showModal();
+  for (const [index, track] of tracks.slice(0, 2).entries()) {
+    const side = index ? "B" : "A";
+    const body = h("div");
+    const picker = h("select", { "aria-label": "File " + side }, tracks.map((t, i) =>
+      h("option", { value: i }, plainLabel(t) + " · " + (t.sha256 || t.asset_revision_id).slice(0, 10))));
+    picker.value = String(index);
+    const slot = { picker };
+    slots.push(slot);
+    decks.append(h("section", null, h("strong", { class: "deck-id" }, side),
+      tracks.length > 2 ? picker : null, body));
+    async function load(file) {
+      release(slot);
+      const controller = slot.controller = new AbortController();
+      const ref = "/prep/revisions/" + encodeURIComponent(file.asset_revision_id);
+      const feedback = h("div", { role: "status" }, "Checking local audio…");
+      body.replaceChildren(h("h3", null, trackLabel(file)), feedback);
+      try {
+        const [details, blob] = await Promise.all([
+          api(ref, { signal: controller.signal }),
+          api(ref + "/audio", { audio: true, signal: controller.signal }),
+        ]);
+        if (controller.signal.aborted) return;
+        const player = slot.player = h("audio", { controls: true, preload: "metadata",
+          "aria-label": "Deck " + side + " " + plainLabel(file) });
+        const error = () => feedback.replaceChildren(notice("warn", "The browser could not play this file format."));
+        player.addEventListener("error", error);
+        player.addEventListener("play", () => {
+          for (const other of slots) if (other !== slot) other.player?.pause();
+        });
+        player.src = slot.url = URL.createObjectURL(blob);
+        feedback.replaceChildren();
+        const jump = (text, where) => h("button", { type: "button", class: "small", onclick: async () => {
+          if (!Number.isFinite(player.duration)) return;
+          const other = slots.find(s => s !== slot)?.player;
+          const at = where === "switch" ? other?.currentTime || 0 : where === "out" ? player.duration - 30 : 0;
+          player.currentTime = Math.max(0, Math.min(at, player.duration));
+          try { await player.play(); } catch { error(); }
+        } }, text);
+        const choice = select?.(file);
+        body.append(h("p", { class: "hint" }, fileTail(details.path || details.locations?.[0]),
+          " · ", details.sha256.slice(0, 12)),
+          h("div", { class: "readout" }, [duration(details.properties.duration_seconds),
+            details.dj.bpm ? details.dj.bpm + " BPM" : "BPM unknown", details.dj.key].filter(Boolean).join(" · ")),
+          player, h("div", { class: "workflow-buttons" }, jump("Intro", "in"), jump("Last 30s", "out"),
+            tracks.length > 1 ? jump("Switch here", "switch") : null),
+          choice ? h("button", { type: "button", class: "primary", onclick: event => {
+            dialog.close();
+            choice.apply(event.currentTarget);
+          } }, choice.label) : null);
+      } catch (error) {
+        if (!controller.signal.aborted) feedback.replaceChildren(errorNotice(error));
+      }
+    }
+    picker.addEventListener("change", () => load(tracks[Number(picker.value)]));
+    load(track);
+  }
+}
+
+function libraryTable(tracks, { numbered = false, compare } = {}) {
   const position = new Map(tracks.map((track, index) => [track, index + 1]));
   const dj = (key) => (t) => t.dj?.[key] !== null && t.dj?.[key] !== undefined && t.dj?.[key] !== "";
   return table(
@@ -793,7 +881,12 @@ function libraryTable(tracks, { numbered = false } = {}) {
       },
       { label: "Time", class: "num c-time", cell: (t) => duration(t.properties?.duration_seconds) },
       { label: "Format", class: "muted c-format", cell: audioFormat },
-      { label: "File", class: "file c-file", cell: (t) => fileTail(t.path || t.last_known_path) },
+      { label: "File", class: "file c-file", cell: (t) => [
+        fileTail(t.path || t.last_known_path),
+        localMode() && t.asset_revision_id ? h("div", { class: "listen-actions" },
+          h("button", { class: "small", type: "button", onclick: () => listenTo([t]) }, "Listen"),
+          compare ? h("button", { class: "small", type: "button", onclick: () => compare(t) }, "Compare") : null) : null,
+      ] },
     ].filter(Boolean),
     tracks,
     { kind: numbered ? "t-lib numbered" : "t-lib" },
@@ -876,9 +969,23 @@ async function library() {
   });
   const subtitle = h("p", { class: "sub" }, "Type words from the artist, title or mix; every word must match.");
   const results = h("div");
+  const tray = h("div", { role: "status" });
+  let first;
+  function compare(track) {
+    if (first && first.asset_revision_id !== track.asset_revision_id) {
+      listenTo([first, track]);
+      return;
+    }
+    first = track;
+    tray.replaceChildren(notice("info", ["A · ", trackLabel(first), " — Choose Compare on another file. ",
+      h("button", { type: "button", class: "small", onclick: () => {
+        first = null;
+        tray.replaceChildren();
+      } }, "Clear")]));
+  }
   view.append(h("div", { class: "head" }, h("div", null, h("h1", null, "Library"), subtitle), input),
     h("div", { class: "workflow-buttons" }, localMode() ? scanLink() : null,
-      h("a", { href: "#/jobs" }, "View jobs")), results);
+      h("a", { href: "#/jobs" }, "View jobs")), tray, results);
   let pending = 0;
 
   async function load(query) {
@@ -902,7 +1009,7 @@ async function library() {
         unread ? h("div", { class: "hint-box" },
           h("p", { class: "hint" }, "No BPM or key yet. To read them from rekordbox's analysis, run:"),
           copyable(commandText("rekordbox", "sync"))) : null,
-        tracks.length ? libraryTable(tracks) : none,
+        tracks.length ? libraryTable(tracks, { compare }) : none,
         tracks.length ? h("p", { class: "muted more" }, `${number(tracks.length)} of ${plural(total, "track")}`) : null,
         after ? h("button", { type: "button", class: "more", onclick: () => page().catch(show) }, "Load more") : null,
       ].filter(Boolean));
@@ -1236,12 +1343,24 @@ function newestFirst(items) {
   return [...items].sort((a, b) => day(b).localeCompare(day(a)) || (b.position || 0) - (a.position || 0));
 }
 
+function listenCandidates(item) {
+  const unique = new Map();
+  for (const candidate of [item.accepted, ...(item.candidates || [])]) {
+    if (candidate?.asset_revision_id && candidate.identity_match !== "different_labels") {
+      unique.set(candidate.asset_revision_id, candidate);
+    }
+  }
+  return Array.from(unique.values());
+}
+
 async function requestDetail(requestId) {
   const items = [];
   let ledger = null;
   let after = 0;
   do {
-    ledger = await api(`/requests/${encodeURIComponent(requestId)}`, { params: { after, limit: 100 } });
+    const page = await api(`/requests/${encodeURIComponent(requestId)}`, { params: { after, limit: 100 } });
+    if (ledger && ledger.revision !== page.revision) throw Error("This set changed. Reload it to review the latest matches.");
+    ledger = page;
     items.push(...ledger.items);
     after = ledger.next_offset;
   } while (after !== null && after !== undefined);
@@ -1265,7 +1384,7 @@ async function requestDetail(requestId) {
 
   // The crate djlib set already made: open it. Build one, or update it when you own more now.
   const crate = ledger.crate?.collection_id ? ledger.crate : null;
-  const current = crate && crate.tracks === ready;
+  const current = crate && crate.current !== false && crate.tracks === ready;
   const crateHref = (id) => `#/collections/${encodeURIComponent(id)}`;
   const action = current
     ? h("a", { class: "button primary", href: crateHref(crate.collection_id) }, `Open crate (${plural(crate.tracks, "track")})`)
@@ -1281,6 +1400,78 @@ async function requestDetail(requestId) {
   const partial = partialNote(ledger);
   if (partial) view.append(notice("warn", partial));
   view.append(message);
+  const draft = h("div", { role: "status" });
+  const picks = new Map();
+  const editionName = h("input", { id: "edition-name", maxlength: 300, required: true,
+    value: (ledger.name.slice(0, 280) + " · My edits") });
+  const check = h("button", { type: "button", class: "small" }, "Recheck matches");
+  check.addEventListener("click", async () => {
+    check.disabled = true;
+    message.replaceChildren(notice("info", "Checking files and matches…"));
+    try {
+      await api("/requests/" + encodeURIComponent(requestId) + "/refresh", {
+        method: "POST", body: { revision: ledger.revision },
+      });
+      await route({ quiet: true });
+    } catch (error) {
+      message.replaceChildren(errorNotice(error));
+      check.disabled = false;
+    }
+  });
+  if (localMode()) view.append(h("div", { class: "workflow-buttons" }, check, scanLink()), draft);
+  function showDraft() {
+    draft.replaceChildren();
+    check.disabled = picks.size > 0;
+    action.hidden = picks.size > 0;
+    if (!picks.size) return;
+    const selected = items.filter(item => picks.has(item.item_id));
+    const save = h("button", { type: "submit", class: "primary" }, "Save separate crate");
+    const output = h("div");
+    const form = h("form", { class: "playlist-form" },
+      h("h2", null, "Your edit choices"),
+      h("p", null, "The new crate includes the other matched tracks in set order. The original requests stay unchanged."),
+      selected.map(item => h("p", null, "#" + item.position + " · ", trackLabel(item.input),
+        " → ", trackLabel(picks.get(item.item_id)), " ",
+        h("button", { type: "button", class: "small", onclick: () => {
+          picks.delete(item.item_id); showDraft();
+        } }, "Undo"))),
+      h("label", { for: "edition-name" }, "New crate name"), editionName,
+      h("div", { class: "workflow-buttons" }, save), output);
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (save.disabled) return;
+      save.disabled = true;
+      const alternates = Object.fromEntries(Array.from(picks, ([id, file]) => [id, file.asset_revision_id]));
+      try {
+        const saved = await api("/requests/" + encodeURIComponent(requestId) + "/edition", {
+          method: "POST", body: { revision: ledger.revision, name: editionName.value.trim(), alternates },
+        });
+        if (form.isConnected) location.hash = crateHref(saved.collection_id);
+      } catch (error) { output.replaceChildren(errorNotice(error)); save.disabled = false; }
+    });
+    draft.append(form);
+  }
+  function audition(item) {
+    if (!localMode()) return null;
+    const files = listenCandidates(item);
+    if (!files.length) return null;
+    return h("button", { class: "small listen", type: "button", onclick: () => listenTo(files, {
+      requested: item.input,
+      select(file) {
+        if (file.identity_match === "different_version") {
+          return { label: "Use in separate crate", apply() {
+            picks.set(item.item_id, file);
+            showDraft();
+            draft.scrollIntoView({ block: "center" });
+          } };
+        }
+        if (item.state !== "satisfied" && !picks.size) {
+          return { label: "Use this match", apply: button => choose(item, file, button) };
+        }
+        return null;
+      }
+    }) }, files.length === 1 ? "Listen" : "Compare edits");
+  }
 
   // Where the crate goes next, as on the crate's own page.
   const handoff = (collectionId) => h("details", { class: "command-fallback" },
@@ -1350,6 +1541,11 @@ async function requestDetail(requestId) {
   }
 
   async function choose(item, candidate, button) {
+    if (picks.size) {
+      draft.scrollIntoView({ block: "center" });
+      message.replaceChildren(notice("warn", "Save or undo your alternate edits before changing the set."));
+      return;
+    }
     button.disabled = true;
     try {
       await api(`/requests/${encodeURIComponent(requestId)}/items/${encodeURIComponent(item.item_id)}`, {
@@ -1469,7 +1665,7 @@ async function requestDetail(requestId) {
       [
         { label: timed ? "Time" : "#", class: "c-time", cell: moment },
         { label: "Sure", class: "c-sure", cell: (item) => sureWord(sureOf(item)), optional: (item) => UNSURE.has(sureOf(item)) },
-        { label: "Track", class: "c-track", cell: (item) => trackCell(item, { timed, at: stamped }) },
+        { label: "Track", class: "c-track", cell: (item) => [trackCell(item, { timed, at: stamped }), audition(item)] },
         { label: "Own", class: "c-own", cell: own },
       ],
       visible,
@@ -1835,6 +2031,7 @@ const ROUTES = [
 
 async function route({ quiet = false } = {}) {
   clearTimeout(state.timer);
+  listening?.close();
   const main = document.getElementById("view");
   const render = ++state.render;
   const hash = location.hash || HOME;

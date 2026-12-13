@@ -27,6 +27,12 @@ class Edition(Contract):
     revisions: list[str] = Field(min_length=1, max_length=10000)
 
 
+class AlternateEdition(Contract):
+    name: CrateName
+    revision: int = Field(ge=1)
+    alternates: dict[str, str] = Field(min_length=1, max_length=1000)
+
+
 class LiveSelection(Contract):
     rules: PlaylistRules
     pins: list[str] = Field(default_factory=list, max_length=1000)

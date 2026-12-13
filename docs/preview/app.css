@@ -704,3 +704,25 @@ tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--panel) 65%, v
 @media (max-width: 640px) {
   .rip-panel { padding: 12px; background: var(--panel); border: 1px solid var(--line-strong); }
 }
+
+/* Local listening and edit selection */
+.listen-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+.listen { margin: 4px 0; }
+.audition {
+  width: min(920px, 94vw); max-height: 90dvh; color: var(--text); padding: 22px;
+  border: 1px solid var(--line-strong); background: var(--bg);
+}
+.audition::backdrop { background: rgba(20, 20, 18, .52); }
+.audition .head, .audition h2 { margin: 0; }
+.decks { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 16px; }
+.decks section { flex: 1 1 310px; min-width: 0; background: var(--panel); border: 1px solid var(--line-strong); padding: 16px; }
+.decks h3 { overflow-wrap: anywhere; }
+.deck-id { color: var(--accent-text); font: bold 20px var(--mono); }
+.decks select, .decks audio { display: block; width: 100%; margin: 12px 0; }
+.decks select { padding: 8px; }
+.decks .workflow-buttons { margin-bottom: 16px; gap: 6px; }
+[hidden] { display: none !important; }
+@media (max-width: 640px) {
+  .t-lib td.c-file:has(.listen-actions) { display: block; grid-column: 1 / -1; }
+  .t-lib .c-file .tail { display: none; }
+}

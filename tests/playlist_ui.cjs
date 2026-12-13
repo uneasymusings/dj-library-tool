@@ -101,6 +101,31 @@ vm.runInContext(`
     await scan.querySelectorAll("form")[0].handlers.submit({preventDefault(){}});
     if (scans[0][0] !== "/roots" || scans[0][1].paths[0] !== "/DJ Music" ||
         scans[1][0] !== "/scans" || scans[1][1].path !== "/DJ Music") throw Error("Wrong scan path");
+    const deck = Node.prototype;
+    deck.pause = function() { this.paused = true; };
+    deck.play = async function() { this.paused = false; this.handlers.play(); };
+    deck.showModal = function() {};
+    deck.remove = function() {};
+    deck.close = function() { this.handlers.close(); };
+    document.body = new Node("body");
+    globalThis.AbortController = class { signal = {}; abort() { this.signal.aborted = true; } };
+    const released = [];
+    globalThis.URL = {createObjectURL:x => x, revokeObjectURL:x => released.push(x)};
+    api = async (path, options) => options.audio ? path :
+      {sha256:"abcd", properties:{duration_seconds:180},dj:{bpm:120},locations:[]};
+    const a = {asset_revision_id:"one", title:"Song"};
+    const b = {asset_revision_id:"two", title:"Song",version:"Club remix"};
+    listenTo(listenCandidates({accepted:a, candidates:[a, b]}));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const [one, two] = listening.querySelectorAll("audio");
+    if (!one.src.endsWith("/one/audio") || !two.src.endsWith("/two/audio")) throw Error("Wrong audio");
+    one.currentTime = 32;
+    two.duration = 180;
+    await one.play();
+    await listening.querySelectorAll("button").filter(n => n.children[0] === "Switch here")[1].handlers.click();
+    if (!one.paused || two.currentTime !== 32) throw Error("Deck switch lost position");
+    listening.close();
+    if (!two.paused || released.length !== 2) throw Error("Closing leaked audio");
     return "passed";
   })();
 `, context);

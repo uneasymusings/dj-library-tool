@@ -17,6 +17,7 @@ from djlib.application.requests import (
     get_request,
     refresh_request,
     resolve_request,
+    save_alternate_edition,
 )
 from djlib.domain.contracts import ResponseEnvelope
 from djlib.domain.organization_contracts import (
@@ -36,6 +37,12 @@ from djlib.domain.request_contracts import (
 def register_http(app, application, envelope):
     from djlib.application import prep_catalog, smart_playlists
     from djlib.application.playlist_prompt import interpret
+
+    @app.get("/prep/revisions/{reference}/audio")
+    def prep_audio(reference: str):
+        from djlib.interfaces.browser_audio import audition
+
+        return audition(application, reference)
 
     @app.get("/prep/revisions/{reference}")
     def prep_revision(reference: str):
@@ -111,6 +118,10 @@ def register_http(app, application, envelope):
         from djlib.application.catalog_paging import summary
 
         return envelope(await asyncio.to_thread(summary, application))
+
+    @app.post("/requests/{request_id}/edition")
+    def alternate_edition(request_id: str, body: prep_catalog.AlternateEdition):
+        return envelope(save_alternate_edition(application, request_id, body))
 
     @app.post("/requests/{request_id}/collection")
     async def request_collect(request_id: str, body: RequestCollect):

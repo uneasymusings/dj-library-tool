@@ -641,6 +641,20 @@ def get_request(app, request_id: str, offset: int = 0, limit: int = 100) -> dict
     page = ledger["items"][offset : offset + limit]
     with app.db.transaction() as session:
         crate = crate_of(session, request_id)
+        if crate:
+            from djlib.persistence.models import Membership
+
+            ordered = session.scalars(
+                select(Membership.revision_id)
+                .where(Membership.collection_id == crate["collection_id"])
+                .order_by(Membership.position)
+            ).all()
+            expected = dict.fromkeys(
+                item["accepted"]["asset_revision_id"]
+                for item in ledger["items"]
+                if item["state"] == "satisfied"
+            )
+            crate["current"] = ordered == list(expected)
     return {
         **_summary(ledger),
         # Where the set came from (its page, the MixesDB tracklist it uses), when known.
@@ -923,6 +937,37 @@ def export_missing_report(app, request_id: str, revision: int) -> dict:
         "report_path": str(destination),
         "unresolved_items": len(unresolved),
     }
+
+
+def save_alternate_edition(app, request_id, body):
+    """Explicit swaps are confined to a separate crate. Never rewrite the set."""
+    from djlib.application.prep_catalog import Edition, resolve_revision, save_edition
+
+    ledger = _load(app, request_id)
+    _revision(ledger, body.revision)
+    pending = body.alternates.copy()
+    verify = _Verification(app)
+    order = {}
+    for item in ledger["items"]:
+        ref = pending.pop(item["item_id"], None)
+        if ref is not None:
+            if not any(
+                row["asset_revision_id"] == ref and row["identity_match"] == "different_version"
+                for row in item.get("candidates", [])
+            ):
+                raise AppError("INVALID_EDIT", "Choose a listed alternate for this song.")
+            track = resolve_revision(app, ref)
+            if not any(
+                verify.location(path, track["sha256"]) == "verified" for path in track["locations"]
+            ):
+                raise AppError("FILE_UNAVAILABLE", "Reconnect or rescan the selected edit.")
+            order[ref] = None
+        elif item["state"] == "satisfied":
+            order[item["accepted"]["asset_revision_id"]] = None
+    if pending:
+        raise AppError("INVALID_EDIT", "One of these songs is missing from the set.")
+    _revision(_load(app, request_id), body.revision)
+    return save_edition(app, Edition(name=body.name, revisions=list(order)))
 
 
 def collect_request(app, request_id: str, revision: int, name: str | None = None) -> dict:
