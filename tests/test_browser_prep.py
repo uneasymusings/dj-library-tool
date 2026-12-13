@@ -72,3 +72,111 @@ def test_listen_and_build_separate_edition(library_http, audio_factory):
         path.write_bytes(b"X" * path.stat().st_size)
     assert library_http.get(url).json()["error"]["code"] == "FILE_UNAVAILABLE"
     assert save()["error"]["code"] == "FILE_UNAVAILABLE"
+
+
+def fake_drives(tmp_path, monkeypatch):
+    from djlib.interfaces import browser_usb
+
+    volumes = {}
+    for number, name in enumerate(["source", "destination"], 1):
+        folder = tmp_path / name
+        folder.mkdir()
+        volumes[name] = {
+            "id": name,
+            "path": str(folder),
+            "identity": name,
+            "device": number,
+            "disk": name,
+            "free": 100000,
+        }
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    monkeypatch.setattr(browser_usb, "drives", lambda: volumes)
+    return volumes
+
+
+def usb_action(http, **changes):
+    import time
+
+    reply = http.post(
+        "/prep/usb",
+        json={"mode": "copy", "source": "source", "destination": "destination", **changes},
+    ).json()
+    if not reply["ok"]:
+        return reply["error"]
+    for _ in range(200):
+        state = http.get("/prep/usb/status").json()["result"]
+        if state["state"] != "running":
+            return state
+        time.sleep(0.02)
+    raise AssertionError("USB job did not finish")
+
+
+def test_transfer_preview_bound_to_drive_and_audio(tmp_path, monkeypatch, library_http):
+    volumes = fake_drives(tmp_path, monkeypatch)
+    song = tmp_path / "source" / "track.mp3"
+    song.write_bytes(b"main")
+    out = tmp_path / "destination" / song.name
+
+    def action(**kw):
+        return usb_action(library_http, **kw)
+
+    assert action(source=str(tmp_path))["state"] == "failed"
+    assert action(destination="source")["state"] == "failed"
+    token = action()["result"]["confirmation"]
+    assert not out.exists()
+    assert action(confirmation=token, mode="merge")["code"] == "USB_STALE"
+    song.write_bytes(b"edit")
+    assert action(confirmation=token)["state"] == "failed" and not out.exists()
+    assert action(confirmation=token)["code"] == "USB_STALE"
+    token = action()["result"]["confirmation"]
+    destination = volumes.pop("destination")
+    assert action(confirmation=token)["state"] == "failed" and not out.exists()
+    volumes["destination"] = destination
+    token = action()["result"]["confirmation"]
+    assert action(confirmation=token)["result"]["applied"]
+    assert out.read_bytes() == b"edit"
+    assert action(confirmation=token)["code"] == "USB_STALE"
+    assert action(mode="merge")["result"]["reused_files"] == 1
+
+
+def test_freeze_and_check_usb_pair(tmp_path, monkeypatch, library_http, audio_factory):
+    from djlib.exporting import gig_pair
+    from tests.test_library_transports import catalog
+
+    fake_drives(tmp_path, monkeypatch)
+    _, tracks = catalog(library_http, audio_factory)
+    edition = library_http.post(
+        "/prep/editions",
+        json={"name": "Play", "revisions": [t["asset_revision_id"] for t in tracks]},
+    ).json()["result"]
+    route = "/collections/" + edition["collection_id"]
+    body = {
+        "name": "Club",
+        "date": "2026-12-13",
+        "venue": "Hall",
+        "deck": "cdj-3000",
+        "playlist": "Play",
+        "fingerprint": "outdated",
+    }
+    assert library_http.post(route + "/freeze", json=body).status_code == 409
+    body["fingerprint"] = library_http.get(route + "/workflow").json()["result"]["fingerprint"]
+    saved = library_http.post(route + "/freeze", json=body).json()["result"]
+    assert saved["packed"] == 2
+
+    def mounted(path):
+        return {
+            "is_mount_point": True,
+            "volume_unchanged": True,
+            "native_markers": {},
+            "volume_identity": {"value": path, "stat_device": int(path.endswith("source"))},
+        }
+
+    monkeypatch.setattr(gig_pair, "inspect_device", mounted)
+    assert not usb_action(library_http, mode="inventory", gig="Club")["result"]["pair_verified"]
+    empty = usb_action(library_http, mode="check", gig="Club")["result"]
+    assert empty["main"]["status"] == "unavailable" and not empty["pair_verified"]
+    for name in ["source", "destination"]:
+        (tmp_path / name / "Contents").mkdir()
+    result = usb_action(library_http, mode="check", gig="Club")["result"]
+    assert not result["pair_verified"] and len(result["differences"]) == 2
+    assert library_http.get("/prep/usb").json()["result"]["gigs"][0]["last_check_at"]

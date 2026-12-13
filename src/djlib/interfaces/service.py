@@ -115,6 +115,7 @@ def create_app(
                 and now - activity["last"] >= idle_exit
                 and not application.busy()
                 and not (desktop and desktop.active)
+                and not app.state.usb_runner.active
             ):
                 server = getattr(app.state, "server", None)
                 if server:
@@ -138,6 +139,8 @@ def create_app(
         desktop = getattr(app.state, "desktop_runner", None)
         if desktop:
             await desktop.close()
+        if app.state.usb_runner.active:
+            await app.state.usb_runner.task
         for task in tasks:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -171,9 +174,11 @@ def create_app(
     app.state.application = application
 
     from djlib.application.playlist_import import PlaylistImport, import_playlist, preview_playlist
+    from djlib.interfaces.browser_usb import register_http as register_usb
     from djlib.interfaces.desktop_workflow import register_http as register_desktop
 
     register_desktop(app, application)
+    register_usb(app, application)
 
     @app.post("/playlists/preview")
     async def playlist_preview(body: PlaylistImport):

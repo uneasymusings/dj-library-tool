@@ -71,6 +71,27 @@ def check_side(path, gig, quick, on_progress=None):
     }
 
 
+def check_and_remember(store, record, main, backup, quick=False, *, progress=None):
+    previous = record.get("last_check", {})
+    result = check_pair(record, main, backup, quick, progress=progress)
+    result["changed_volumes"] = [
+        role
+        for role in ("main", "backup")
+        if previous.get(role, {}).get("identity")
+        and result[role].get("identity")
+        and previous[role]["identity"] != result[role]["identity"]
+    ]
+    key = "last_inventory" if quick else "last_check"
+
+    def remember(old):
+        if old.get(key, {}).get("checked_at", "") > result["checked_at"]:
+            return old
+        return {**old, key: result}
+
+    store.update(record["name"], remember)
+    return result
+
+
 def check_pair(gig, main, backup, quick=False, *, progress=None):
     if main.expanduser().resolve() == backup.expanduser().resolve():
         raise AppError("SAME_VOLUME", "Select two distinct USB volumes.")

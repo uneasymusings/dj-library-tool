@@ -20,8 +20,17 @@ from djlib.interfaces.envelope import envelope
 from djlib.workspace import atomic_json
 
 
+def action_lock():
+    import tempfile
+
+    return FileLock(
+        str(Path(os.environ.get("TMPDIR") or tempfile.gettempdir()) / "djlib-desktop-action.lock")
+    )
+
+
 class DesktopAction(RequestContract):
     action: Literal["import", "analysis", "usb"]
+    device_id: str | None = Field(None, pattern=r"^[a-f0-9]{64}$")
     idempotency_key: str = Field(min_length=1, max_length=200)
 
 
@@ -97,6 +106,8 @@ def workflow_status(application, collection_id):
     )
     return {
         "track_count": len(tracks),
+        "fingerprint": fingerprint,
+        "native_playlist": receipt.get("playlist") if import_receipt else None,
         "local_files": present,
         "with_bpm_and_key": analyzed,
         "import_recorded": imported,
@@ -151,14 +162,18 @@ class DesktopRunner:
         fingerprint = collection_fingerprint(collection)
         old = read_action(self.application.workspace, collection_id)
         if old and old.get("idempotency_key") == body.idempotency_key:
-            if old.get("action") != body.action or old.get("fingerprint") != fingerprint:
+            if (
+                old.get("action") != body.action
+                or old.get("fingerprint") != fingerprint
+                or old.get("device_id") != body.device_id
+            ):
                 raise AppError(
                     "IDEMPOTENCY_CONFLICT",
                     "This action changed. Refresh the crate before trying again.",
                 )
             return old
         # One native action at a time, including another djlib workspace on this computer.
-        lock = FileLock(str(Path(os.environ.get("TMPDIR", "/tmp")) / "djlib-desktop-action.lock"))
+        lock = action_lock()
         try:
             lock.acquire(timeout=0)
         except Timeout as exc:
@@ -168,6 +183,7 @@ class DesktopRunner:
             ) from exc
         record = {
             "action": body.action,
+            "device_id": body.device_id,
             "idempotency_key": body.idempotency_key,
             "fingerprint": fingerprint,
             "state": "running",
@@ -219,6 +235,13 @@ class DesktopRunner:
             ]
             if record["action"] != "analysis":
                 args.append(collection_id)
+            if record["action"] == "usb" and record.get("device_id"):
+                from djlib.interfaces.browser_usb import drives
+
+                target = (await asyncio.to_thread(drives)).get(record["device_id"])
+                if not target:
+                    raise AppError("USB_CHANGED", "Reconnect the selected USB and try again.")
+                args.extend(["--device", target["path"]])
             self.process = await asyncio.create_subprocess_exec(
                 *args,
                 stdout=asyncio.subprocess.PIPE,

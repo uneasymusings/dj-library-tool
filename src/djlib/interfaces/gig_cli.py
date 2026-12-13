@@ -10,7 +10,7 @@ from djlib.application import gig_book
 from djlib.application.prep_records import Records
 from djlib.domain.errors import AppError
 from djlib.exporting.device_readback import inspect_device
-from djlib.exporting.gig_pair import check_pair
+from djlib.exporting.gig_pair import check_and_remember
 from djlib.exporting.usb_check import library_state
 from djlib.interfaces import handles, terminal
 from djlib.interfaces.envelope import envelope
@@ -150,24 +150,9 @@ def register_gig(app, client, emit, handled, panel):
             raise AppError("PAIR_REQUIRED", "Pass both USB mount paths for the first full check.")
         term = terminal.current()
         with nullcontext() if term.json else term.err.status("Reading USB volumes…") as status:
-            result = check_pair(
-                record, main, backup, quick, progress=status.update if status else None
+            result = check_and_remember(
+                store, record, main, backup, quick, progress=status.update if status else None
             )
-        result["changed_volumes"] = [
-            role
-            for role in ("main", "backup")
-            if previous.get(role, {}).get("identity")
-            and result[role].get("identity")
-            and previous[role]["identity"] != result[role]["identity"]
-        ]
-        key = "last_inventory" if quick else "last_check"
-
-        def remember(old):
-            if old.get(key, {}).get("checked_at", "") > result["checked_at"]:
-                return old
-            return {**old, key: result}
-
-        store.update(name, remember)
         emit(envelope(result))
         if (not quick and not result["pair_verified"]) or any(
             result[r]["status"] == "unavailable" for r in ("main", "backup")

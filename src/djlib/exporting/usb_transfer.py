@@ -2,6 +2,7 @@
 
 import ctypes
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -254,7 +255,14 @@ def write_entry(src, dst, entry):
 
 
 def transfer(
-    source_dir: Path, destination_dir: Path, *, merge: bool, apply: bool, progress=None
+    source_dir: Path,
+    destination_dir: Path,
+    *,
+    merge: bool,
+    apply: bool,
+    progress=None,
+    expected_plan: str | None = None,
+    before_write=None,
 ) -> dict:
     src_root, dst_root = (
         p.expanduser().resolve(strict=True) for p in (source_dir, destination_dir)
@@ -372,7 +380,30 @@ def transfer(
     for rel in folders:
         if folded(rel) in occupied:
             raise fail(f"A file occupies the destination folder {rel}.")
+    # Bind a browser confirmation to the actual bytes and destinations. Free space
+    # can change between passes and is checked separately.
+    plan_id = hashlib.sha256(
+        json.dumps(
+            [
+                merge,
+                str(src.root),
+                src.root_id,
+                str(dst.root),
+                dst.root_id,
+                [(str(e.target), e.size, e.digest) for e in entries],
+                [str(folder) for folder in folders],
+                reused,
+                warnings,
+                playlist_count,
+                sorted(hashes.items()),
+            ]
+        ).encode()
+    ).hexdigest()
+    if expected_plan is not None and plan_id != expected_plan:
+        raise fail("The transfer changed. Preview both drives again before writing.")
     if apply:
+        if before_write:
+            before_write()
         if needed > free:
             raise fail(f"The transfer needs {needed} bytes; the destination has {free} free.")
         for rel in folders:
@@ -390,6 +421,7 @@ def transfer(
         dst.verify(dst.files[key] for key in hashes if key in dst.files)
     return {
         "mode": "merge" if merge else "copy",
+        "plan_id": plan_id,
         "applied": apply,
         "source": str(src.root),
         "destination": str(dst.root),
