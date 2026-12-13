@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0a24.dev3 (unreleased)
+
+- Launch a local install from Finder, scan music folders and read rekordbox analysis from Library.
+- Listen to verified files, compare edits and save alternate versions in a separate crate while keeping the original requests intact.
+- Choose the native export drive on Mac. Freeze a gig, check both USBs and preview backups or merges from the browser.
+- Bind transfer confirmation to the selected drives and the planned file contents. Reject stale confirmations before writes.
+
 ## 0.1.0a24.dev2 (unreleased)
 
 - Show the track order, edit references, changes and a freeze command as soon as you save a rule.

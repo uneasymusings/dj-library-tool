@@ -23,7 +23,9 @@ The Beatport, Bandcamp and Traxsource links on a shopping list are searches you 
 
 ## What djlib writes
 
-- **Never** your music files, rekordbox's database or the USB stick. rekordbox does its own import and export through its own menus; djlib reads the stick back afterwards to check it.
+- **Source music and the desktop rekordbox database** stay untouched. Native export uses rekordbox’s own menus. The verification step only reads the USB.
+- **USB copy and merge** create files on the selected destination after confirmation. A backup can include non-music files and device databases. A merge adds music and portable playlists. Browser transfers require a matching preview and a fresh check of the mounted drives. Keep them connected until the operation completes.
+- **Local audition** verifies cataloged audio against its saved hash and serves that audio to the authenticated browser. The page uses temporary media URLs and revokes them when the listening panel closes.
 - **Tags only on copies djlib makes.** A song `--fetch` downloads is saved as an MP3 in djlib's folder, tagged with the artist, title and mix you asked for and a comment that reads “Web rip from … (stream quality) — buy before playing out” and the link it came from. The file as it arrived stays untouched in `incoming/`. Working copies prepared for a DJ app get tags too; the originals they come from don't.
 
 ## What macOS lets it do

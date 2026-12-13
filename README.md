@@ -53,7 +53,17 @@ Already use the terminal? Copy a tracklist, then run `djlib set paste` on a Mac.
 
 The catalog and background jobs stay on your computer. Scans reuse unchanged files, and interrupted jobs can resume. Set identification contacts the chosen web providers; an hour-long mix usually takes 5–10 minutes, sometimes longer. [Workflow details](docs/QUICKSTART.md).
 
-The smart playlist, gig prep and USB transfer commands below are available in the development build. The installer above delivers the published alpha.
+## Prepare a gig in the browser
+
+**Development preview** · The public installer above delivers a23. The browser workflow and commands below need the a24 development build.
+
+1. **Library** → **Scan a music folder**. Choose a folder on Mac or enter its full path. Review the folder before granting read access. To bring in local analysis, choose **Read rekordbox BPM and cues**.
+2. **Sets** → **Import playlist or tracklist**. Preview the order and check the tracks against your music. **Listen** plays the local file. **Compare edits** switches between files at the same elapsed time.
+3. **Build crate** keeps matched files in set order. Want a different remix? Select **Use in separate crate**, review your choices and save that version under a new name. The requested remix stays on your list.
+4. **Crates** → open the crate and select **Export to USB and check** on Mac. Choose the destination and follow the rekordbox prompt. Repeat for your backup.
+5. **Freeze gig & check both USBs** records the venue, player, playlist and running order. Choose **Run full check** after both exports. Test playback on the player.
+
+The **USB** tab also offers backup and merge previews. [Drive requirements, audition limits and gig prep](docs/GIG_PREP.md).
 
 ## Build a smart playlist
 

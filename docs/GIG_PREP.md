@@ -1,5 +1,25 @@
 # Gig prep
 
+## Browser workflow in the development build
+
+Open the local app or run `djlib ui`. The hosted sample is read-only. A Mac developer can build a local Finder launcher with the build_mac_launcher Python script in the project’s scripts directory. Supply an unused app destination and use `--binary` to point at the installed djlib executable. The launcher uses that installation and your default workspace. It initializes an empty workspace if necessary. Keep the installation available.
+
+- **Library** lets you choose a music folder, inspect the path, and allow a scan. Choosing alone grants no access. **View jobs** shows progress even if you leave the scan page.
+- In **Sets**, preview your tracklist, check the matches and choose **Listen** or **Compare edits**. In **Library**, choose **Compare** on file A, search again and choose **Compare** on file B. **Switch here** keeps the elapsed time. Beat alignment depends on the music.
+- The local player verifies the file hash before enabling playback. Browser support depends on the codec and each file must be at most 192 MiB. Use the terminal audition workflow below for larger files.
+- Use **Recheck matches** after adding new music. **Use in separate crate** stages an alternate mix for this page. Save it before navigating away. **Undo** removes a staged choice. An alternate never marks the original request as satisfied.
+- Open a crate and choose **Freeze gig & check both USBs**. Match the playlist name on the drives exactly. A freeze saves a snapshot. Export both drives through rekordbox separately. Check the actual decks and cue points after file verification.
+
+## USB tab
+
+Connect the drives and choose **Refresh drives**. The browser lists mounted external USB volumes on macOS, removable drives on Windows and removable or USB disks reported by lsblk on Linux. Some external SSDs appear as fixed disks. Unplugged drives and unrecognized mounts stay out of the list. Native rekordbox automation requires macOS.
+
+**Check main and backup** compares both exports to a frozen gig. **Quick size inventory** is only an estimate. An incomplete check remains open for review. Classic Device Library order is supported. OneLibrary requires checking the order on the player.
+
+**Copy to a backup** copies files from the source, including non-music files, to an empty destination or a matching partial backup. **Merge music and playlists** adds music and portable playlists without replacing the existing native database. Import the M3U8 files in rekordbox for native export.
+
+Choose **Preview transfer** and check the destination, file list, warnings and available space. Only the write button starts copying. A new USB operation, changed transfer plan or missing drive invalidates the previous confirmation. Leave both drives connected until the operation finishes. An interrupted copy can leave completed files in place. Review a fresh preview before resuming.
+
 These terminal workflows use the selected djlib workspace. Start with a scanned library. Supply `--workspace` to select another one. Each command supports `--help` and the global `--json` option.
 
 ## Pick the edit
