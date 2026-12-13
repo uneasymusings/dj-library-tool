@@ -106,6 +106,7 @@ def workflow_status(application, collection_id):
     )
     return {
         "track_count": len(tracks),
+        "name": collection["name"],
         "fingerprint": fingerprint,
         "native_playlist": receipt.get("playlist") if import_receipt else None,
         "local_files": present,

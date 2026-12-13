@@ -126,6 +126,33 @@ vm.runInContext(`
     if (!one.paused || two.currentTime !== 32) throw Error("Deck switch lost position");
     listening.close();
     if (!two.paused || released.length !== 2) throw Error("Closing leaked audio");
+    let confirmed;
+    api = async (path, opts) => {
+      if (path === "/prep/usb/status") return {state: "idle"};
+      if (!opts) return {gigs: [], drives: ["Main","Backup"].map(id => ({id, path: id, free: 100000}))};
+      confirmed = opts.body;
+      return {state: "completed", result: {mode: "copy", source:"Main", destination:"Backup",
+        new_files: 1, files:["one.mp3"], warnings:[], has_space:true, bytes_to_copy:1024,
+        free_bytes:100000, reused_files:0, confirmation:"approved", applied:!!confirmed.confirmation}};
+    };
+    const tools = await usbPage();
+    const pickDrive = id => tools.querySelectorAll("select").find(el => el.attributes.id === id);
+    pickDrive("usb-source").value = "Main";
+    pickDrive("usb-destination").value = "Main";
+    const usbSubmit = () => tools.querySelectorAll("form")[0].handlers.submit({preventDefault(){}});
+    await usbSubmit();
+    if (confirmed) throw Error("Same-drive submit");
+    pickDrive("usb-destination").value = "Backup";
+    await usbSubmit();
+    const write = () => tools.querySelectorAll("button").find(el => el.children[0] === "Write 1 file to Backup");
+    if (!write() || confirmed.confirmation) throw Error("Transfer did not require review");
+    pickDrive("usb-source").handlers.change();
+    if (write()) throw Error("Confirmation persisted after changing drives");
+    await usbSubmit();
+    await write().handlers.click();
+    if (write() || confirmed.confirmation !== "approved" || confirmed.destination !== "Backup") {
+      throw Error("Did not apply the reviewed transfer");
+    }
     return "passed";
   })();
 `, context);

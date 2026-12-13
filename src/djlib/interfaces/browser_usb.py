@@ -215,7 +215,7 @@ def register_http(app, application):
             {
                 "drives": list(drives().values()),
                 "gigs": [
-                    gig_book.overview(g)
+                    {**gig_book.overview(g), "collection_id": g["collection_id"]}
                     for g in sorted(store.all(), key=lambda g: g["date"], reverse=True)
                 ],
                 "decks": {key: p["name"] for key, p in target_profiles().items()},

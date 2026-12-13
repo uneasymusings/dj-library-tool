@@ -726,3 +726,16 @@ tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--panel) 65%, v
   .t-lib td.c-file:has(.listen-actions) { display: block; grid-column: 1 / -1; }
   .t-lib .c-file .tail { display: none; }
 }
+
+.usb-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.usb-fields select { text-overflow: ellipsis; }
+.drive-path, .usb-files, .playlist-form h3, .playlist-form button { overflow-wrap: anywhere; }
+.usb-files { max-height: 18rem; overflow: auto; font: 12px/1.6 var(--mono); }
+.playlist-form h2:first-child { margin-top: 0; }
+.playlist-form summary { cursor: pointer; }
+@media (max-width: 640px) {
+  .usb-fields { grid-template-columns: minmax(0, 1fr); }
+  .bar-inner { flex-wrap: wrap; gap: 4px 12px; }
+  .tabs { gap: 2px; }
+  .tabs a { padding: 7px 6px; }
+}

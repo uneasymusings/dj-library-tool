@@ -1210,6 +1210,247 @@ function crateNextAction(status) {
   return "usb";
 }
 
+function storageSize(bytes) {
+  const unit = bytes >= 1024 ** 3 ? "GiB" : "MiB";
+  return (bytes / (1024 ** (unit === "GiB" ? 3 : 2))).toLocaleString(undefined,
+    { maximumFractionDigits: 2 }) + " " + unit;
+}
+
+function drivePicker(id, drives) {
+  return h("select", { id, required: true },
+    h("option", { value: "" }, "Select a USB…"),
+    drives.map(d => h("option", { value: d.id },
+      [d.path, d.filesystem, storageSize(d.free) + " free"].filter(Boolean).join(" · "))));
+}
+
+function freezeForm(id, crate, decks, onSaved) {
+  const today = new Date();
+  const date = h("input", { type: "date", required: true, id: "gig-day",
+    value: new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10) });
+  const field = (id, value) => h("input", { id, value, required: true, maxlength: 300 });
+  const name = field("gig-name", (crate.name + " · " + date.value).slice(0, 300));
+  const venue = field("gig-venue", "");
+  const playlist = field("gig-playlist", crate.native_playlist || crate.name);
+  const deck = h("select", { id: "gig-deck", required: true },
+    h("option", { value: "" }, "Select your player…"),
+    Object.entries(decks).map(([id, text]) => h("option", { value: id }, text)));
+  const feedback = h("div", { role: "status" });
+  const save = h("button", { class: "primary", type: "submit" }, "Freeze running order");
+  const form = h("form", { class: "playlist-form" },
+    h("h2", null, "Save this gig"),
+    h("p", { class: "hint" }, "Freeze the exact order and file hashes for both USBs. Use the playlist name shown in rekordbox."),
+    h("label", { for: "gig-name" }, "Gig name"), name,
+    h("div", { class: "usb-fields" },
+      h("div", null, h("label", { for: "gig-venue" }, "Venue"), venue),
+      h("div", null, h("label", { for: "gig-day" }, "Date"), date),
+      h("div", null, h("label", { for: "gig-deck" }, "Player"), deck),
+      h("div", null, h("label", { for: "gig-playlist" }, "USB playlist"), playlist)),
+    h("div", { class: "workflow-buttons" }, save), feedback);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (save.disabled) return;
+    save.disabled = true;
+    try {
+      const gig = await api("/collections/" + encodeURIComponent(id) + "/freeze", { method: "POST",
+        body: { name: name.value.trim(), venue: venue.value.trim(), date: date.value,
+          playlist: playlist.value.trim(), deck: deck.value, fingerprint: crate.fingerprint } });
+      onSaved(gig);
+      form.replaceChildren(notice("ok", [gig.name, " saved with ", plural(gig.packed, "track"),
+        ". Export the playlist to both drives in rekordbox, then run a full check."]));
+    } catch (error) { feedback.replaceChildren(errorNotice(error)); save.disabled = false; }
+  });
+  return form;
+}
+
+function pairSummary(result) {
+  const quick = result.mode === "inventory";
+  const status = quick ? "Size inventory only. Run a full check to verify the playlist and audio."
+    : result.pair_verified ? "Both playlists and audio files matched." : "Needs review before the gig.";
+  const summary = h("div", null, h("h2", null, result.gig + " · " + result.deck),
+    notice(result.pair_verified ? "ok" : "warn", status),
+    h("p", { class: "hint" }, "Checked " + new Date(result.checked_at).toLocaleString()));
+  for (const role of ["main", "backup"]) {
+    const side = result[role];
+    summary.append(h("h3", null, (role === "main" ? "Main" : "Backup") + " · " + side.volume),
+      h("p", null, side.message || ((quick ? side.size_candidates : side.found) + " of " + side.expected +
+        (quick ? " possible files by size" : " matching files"))));
+    for (const reason of side.blockers || []) {
+      let text = reason.replaceAll("_", " ");
+      if (reason === "playlist_order_or_exact_audio_unverified") {
+        text = !side.playlist_on_device ? "Could not read the named playlist. Check the rekordbox export."
+          : side.same_name_playlists > 1 ? "Multiple playlists have this name. Give the export a unique name."
+          : side.device_entries !== side.expected ? "Unexpected playlist length · " + side.device_entries + " entries"
+          : "Check the order and edits, then export again.";
+      }
+      summary.append(notice("warn", text));
+    }
+  }
+  if (result.changed_volumes?.length) summary.append(notice("warn",
+    "Different drive since last check · " + result.changed_volumes.join(", ")));
+  for (const row of result.deck_issues) summary.append(notice("warn", row.track + " · " + row.issues.join(", ")));
+  if (result.differences.length) summary.append(table([
+    { label: "#", cell: r => r.position }, { label: "Track", cell: r => r.track },
+    { label: "Main", cell: r => r.main }, { label: "Backup", cell: r => r.backup },
+  ], result.differences));
+  if (!result.physical_disks_distinguished) summary.append(h("p", null, "Confirm the two volumes are on separate physical drives."));
+  summary.append(h("p", { class: "hint" }, "Test playback and cues on the player before your gig."));
+  return summary;
+}
+
+function transferSummary(result, confirm) {
+  const summary = h("div", null, h("h2", null, result.applied ? "Transfer complete" : "Transfer preview"),
+    h("p", { class: "drive-path" }, result.source, " → ", h("strong", null, result.destination)),
+    h("p", null, plural(result.new_files, "new file"), " · ", storageSize(result.bytes_to_copy),
+      " · ", result.reused_files, " reused · ", storageSize(result.free_bytes), " free before transfer"));
+  if (result.mode === "merge") summary.append(notice("info",
+    plural(result.playlists, "portable playlist") + ". Import M3U8 files in rekordbox for native player export."));
+  for (const warning of result.warnings) summary.append(notice("warn", warning));
+  if (result.files.length) {
+    const list = h("ol", { class: "usb-files" });
+    const details = h("details", null, h("summary", null, "View destination files"), list);
+    details.addEventListener("toggle", () => {
+      if (details.open && !list.childElementCount) {
+        for (const path of result.files) list.append(h("li", null, path));
+      }
+    });
+    summary.append(details);
+  }
+  if (!result.has_space) summary.append(notice("bad", "Insufficient space on the destination."));
+  else if (!result.new_files) summary.append(notice("ok", "Nothing to copy."));
+  else if (!result.applied && result.confirmation && confirm) {
+    const button = h("button", { type: "button", class: "primary", onclick: () => {
+      button.disabled = true;
+      return confirm(result.confirmation);
+    } }, "Write " + plural(result.new_files, "file") + " to " + result.destination);
+    summary.append(h("div", { class: "workflow-buttons" }, button));
+  }
+  return summary;
+}
+
+async function usbPage(id) {
+  const [options, previous, crate] = await Promise.all([api("/prep/usb"), api("/prep/usb/status"),
+    id ? api("/collections/" + encodeURIComponent(id) + "/workflow") : null]);
+  const gigs = options.gigs.filter(g => !id || g.collection_id === id);
+  const gig = h("select", { id: "usb-gig" });
+  function showGigs(selected) {
+    gig.replaceChildren(h("option", { value: "" }, "Select a saved gig…"),
+      ...gigs.map(g => h("option", { value: g.name }, g.name + " · " + g.playlist + " · " + g.deck)));
+    gig.value = selected || gigs[0]?.name || "";
+  }
+  showGigs();
+  const source = drivePicker("usb-source", options.drives);
+  const destination = drivePicker("usb-destination", options.drives);
+  const mode = h("select", { id: "usb-mode" },
+    h("option", { value: "check" }, "Check main and backup"),
+    h("option", { value: "inventory" }, "Quick size inventory"),
+    h("option", { value: "copy" }, "Copy to a backup"),
+    h("option", { value: "merge" }, "Merge music and playlists"));
+  mode.value = id || gigs.length ? "check" : "copy";
+  const submit = h("button", { class: "primary", type: "submit" });
+  const refresh = h("button", { type: "button", onclick: () => route({ quiet: true }) }, "Refresh drives");
+  const output = h("div", { role: "status" });
+  const a = h("label", { for: "usb-source" });
+  const b = h("label", { for: "usb-destination" });
+  const help = h("p", { class: "hint" });
+  const gigField = h("div", null, h("label", { for: "usb-gig" }, "Frozen order"), gig,
+    !gigs.length ? h("p", null, "Freeze a gig from ", h("a", { href: "#/collections" }, "a crate"), " first.") : null);
+  const fields = [source, destination, gig, mode, submit, refresh];
+  const lock = busy => { for (const field of fields) field.disabled = busy; };
+  function change() {
+    const transfer = ["copy", "merge"].includes(mode.value);
+    a.textContent = transfer ? "From · source" : "Main USB";
+    b.textContent = transfer ? "To · destination" : "Backup USB";
+    gigField.hidden = transfer;
+    gig.required = !transfer;
+    help.textContent = {
+      copy: "Back up all library files to an empty drive or resume a matching backup. This includes non-music files.",
+      merge: "Add music and portable playlists. Reuse identical audio and leave existing files and native databases intact.",
+      check: "Read both rekordbox playlists and compare each position and file hash against the saved gig.",
+      inventory: "Count possible files by size. This quick check cannot confirm order or audio.",
+    }[mode.value];
+    submit.textContent = transfer ? "Preview transfer" : mode.value === "check" ? "Run full check" : "Check file sizes";
+    output.replaceChildren();
+  }
+  for (const field of [source, destination, gig, mode]) field.addEventListener("change", change);
+  change();
+  const form = h("form", { class: "playlist-form" },
+    h("h2", null, "USB operation"), h("label", { for: "usb-mode" }, "What do you want to do?"),
+    mode, help, gigField, h("div", { class: "usb-fields" }, h("div", null, a, source), h("div", null, b, destination)),
+    options.drives.length < 2 ? notice("info", "Connect two separate USB drives, then refresh.") : null,
+    h("div", { class: "workflow-buttons" }, submit, refresh), output);
+  const render = state.render;
+  async function work(body, job) {
+    lock(true);
+    output.replaceChildren(notice("info", "Checking drives…"));
+    try {
+      job = job || await api("/prep/usb", { method: "POST", body });
+      const id = job.id;
+      while (job.state === "running") {
+        output.replaceChildren(notice("info", job.progress + " Keep both drives connected."));
+        await new Promise(resolve => setTimeout(resolve, 900));
+        if (render !== state.render) return;
+        job = await api("/prep/usb/status");
+        if (job.id !== id) throw Error("Another USB action started. Refresh the drive list.");
+      }
+      if (job.state !== "completed") throw Error(job.error || "Check the drives and try again.");
+      const report = job.result;
+      output.replaceChildren(report.mode === "copy" || report.mode === "merge"
+        ? transferSummary(report, body ? token => work({ ...body, confirmation: token }) : null)
+        : pairSummary(report));
+    } catch (error) { output.replaceChildren(errorNotice(error)); }
+    finally { lock(false); }
+  }
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    if (!source.value || !destination.value || source.value === destination.value) {
+      output.replaceChildren(notice("warn", "Choose two different USB drives."));
+      return;
+    }
+    return work({ mode: mode.value, source: source.value, destination: destination.value,
+      gig: gig.required ? gig.value : null });
+  });
+  if (previous.state === "running") work(null, previous);
+  else if (previous.state === "completed" && previous.result.gig && gigs.some(g => g.name === previous.result.gig)) {
+    output.append(h("details", null, h("summary", null, "Last check · " + previous.result.gig), pairSummary(previous.result)));
+  } else if (!id && previous.state === "completed" && previous.result.applied) {
+    output.append(h("details", null, h("summary", null, "Last transfer · " + previous.result.destination),
+      transferSummary(previous.result, null)));
+  } else if (!id && previous.state === "failed") {
+    output.append(notice("warn", "Last USB action · " + previous.error));
+  }
+  return h("section", null, id ? crumb("#/collections/" + id, "Crate") : null,
+    pageHead("USB prep", crate ? crate.name + " · " + plural(crate.track_count, "track") : "Check a gig or transfer music between drives."),
+    crate ? freezeForm(id, crate, options.decks, saved => {
+      gigs.unshift(saved); showGigs(saved.name); mode.value = "check"; change();
+    }) : null, form);
+}
+
+async function exportTarget() {
+  const { drives } = await api("/prep/usb");
+  if (!drives.length) throw Error("Connect a writable USB drive, then try the export again.");
+  const picker = drivePicker("export-target", drives);
+  if (drives.length === 1) picker.value = drives[0].id;
+  const dialog = h("dialog", { class: "audition", "aria-label": "USB export" });
+  const form = h("form", { class: "playlist-form" },
+    h("h2", null, "Export from rekordbox"),
+    h("label", { for: "export-target" }, "Destination drive"), picker,
+    h("p", { class: "hint" }, "Keep the drive connected until the playlist and audio check finishes."),
+    h("div", { class: "workflow-buttons" },
+      h("button", { type: "submit", class: "primary" }, "Start export"),
+      h("button", { type: "button", onclick: () => dialog.close() }, "Cancel")));
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (picker.value) dialog.close(picker.value);
+  });
+  dialog.append(form);
+  document.body.append(dialog);
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => { dialog.remove(); resolve(dialog.returnValue); });
+    dialog.showModal();
+  });
+}
+
 async function crateWorkflow(collectionId) {
   const status = await api(`/collections/${encodeURIComponent(collectionId)}/workflow`);
   const active = status.action?.state === "running";
@@ -1235,8 +1476,13 @@ async function crateWorkflow(collectionId) {
     button.addEventListener("click", async () => {
       for (const sibling of buttons.querySelectorAll("button")) sibling.disabled = true;
       try {
+        const device = action === "usb" ? await exportTarget() : null;
+        if (action === "usb" && (!device || !button.isConnected)) {
+          for (const sibling of buttons.querySelectorAll("button")) sibling.disabled = false;
+          return;
+        }
         await api(`/collections/${encodeURIComponent(collectionId)}/desktop`, {
-          method: "POST", body: { action, idempotency_key: crypto.randomUUID() },
+          method: "POST", body: { action, device_id: device, idempotency_key: crypto.randomUUID() },
         });
         await route({ quiet: true });
       } catch (error) {
@@ -1254,7 +1500,9 @@ async function crateWorkflow(collectionId) {
     refreshSoon();
   } else if (status.action?.error) feedback.append(notice("warn", status.action.error.message));
   if (status.previous_action_is_stale) feedback.append(notice("warn", "This crate changed since the previous action. Import and check it again."));
-  if (!status.desktop_supported) feedback.append(notice("info", "Native rekordbox controls need macOS. The terminal commands below show the next steps."));
+  if (localMode()) buttons.append(h("a", { href: "#/usb/" + encodeURIComponent(collectionId), class: "button" },
+    "Freeze gig & check both USBs"));
+  if (!status.desktop_supported) feedback.append(notice("info", "Native export controls need macOS. You can check a pair of drives after exporting in rekordbox."));
   if (status.with_bpm_and_key < total) feedback.append(notice("warn", "Analyze missing BPM and key in rekordbox, then click Read BPM and key. Saved metadata alone does not verify beatgrid accuracy."));
   return h("div", { class: "crate-workflow" }, h("h2", null, "From crate to USB"),
     h("p", { class: "hint" }, "This crate contains owned tracks. Missing songs in its source list still need acquiring."),
@@ -1530,7 +1778,7 @@ async function requestDetail(requestId) {
             `Crate ready with ${plural(job.result.selected_count ?? ready, "track")}, in set order. `,
             h("a", { href: crateHref(collectionId) }, "Open the crate")), handoff(collectionId));
         } else {
-          message.replaceChildren(notice("bad", "The crate couldn't be built. See why in a terminal: djlib jobs"));
+          message.replaceChildren(notice("bad", ["The crate couldn't be built. ", h("a", { href: "#/jobs" }, "Review jobs")]));
         }
       } catch (error) {
         message.replaceChildren(errorNotice(error));
@@ -2023,6 +2271,8 @@ const ROUTES = [
   [/^#\/collections\/([\w-]+)$/, "collections", collectionDetail],
   [/^#\/library$/, "library", library],
   [/^#\/scan$/, "library", scanFolder],
+  [/^#\/usb$/, "usb", usbPage],
+  [/^#\/usb\/([\w-]+)$/, "usb", usbPage],
   [/^#\/overview$/, null, overview],
   [/^#\/deliveries$/, null, deliveriesList],
   [/^#\/deliveries\/([\w-]+)$/, null, deliveryDetail],
@@ -2062,6 +2312,9 @@ async function route({ quiet = false } = {}) {
 
 async function start() {
   readHandoff();
+  if (localMode() && state.token) {
+    document.querySelector(".tabs").append(h("a", { href: "#/usb", "data-tab": "usb" }, "USB"));
+  }
   document.addEventListener("pointerdown", event => {
     if (!event.target.closest(".track-action")) closeTrackActions();
   });
