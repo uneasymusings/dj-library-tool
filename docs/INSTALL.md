@@ -3,10 +3,10 @@
 **Terminal (Mac or Linux):**
 
 ```bash
-curl -LsSf https://raw.githubusercontent.com/uneasymusings/dj-library-tool/main/install.sh | sh
+curl -LsSf https://raw.githubusercontent.com/uneasymusings/dj-library-tool/main/install.sh | DJLIB_PLUGIN=0 sh
 ```
 
-It installs uv if needed and the newest djlib with Shazam listening and downloads. With Homebrew, it also installs missing FFmpeg and a supported YouTube helper; it reuses a supported Node or Deno already on your PATH. It adds the djlib plugin for Claude Code and Codex if you have them. Then it asks where your music is (drag the folder in, or press Enter for `~/Music`), indexes it in place and runs `djlib doctor`. Nothing is moved, renamed or retagged. Run it again any time to update.
+It installs uv if needed and the newest djlib with Shazam listening and downloads. With Homebrew, it also installs missing FFmpeg and a supported YouTube helper; it reuses a supported Node or Deno already on your PATH. Then it asks where your music is (drag the folder in, or press Enter for `~/Music`), indexes it in place and runs `djlib doctor`. Nothing is moved, renamed or retagged. Run it again any time to update.
 
 When it finishes, run:
 
@@ -25,6 +25,26 @@ Options go before `sh`, for example `curl -LsSf https://raw.githubusercontent.co
 - `DJLIB_VERSION=0.1.0a23`: install this release.
 
 djlib needs Python 3.12, which uv brings. Driving rekordbox needs a Mac; checking sets, crates and downloads also work on Linux and Windows. Releases are on the [releases page](https://github.com/uneasymusings/dj-library-tool/releases).
+
+## Development build
+
+Use Git and [uv](https://docs.astral.sh/uv/) to try the current source alongside the installed alpha. Install FFmpeg and ffprobe for compressed audio. These commands run from your checkout and keep the development catalog separate.
+
+```sh
+git clone https://github.com/uneasymusings/dj-library-tool.git
+cd dj-library-tool
+uv sync --locked --python 3.12 --extra download --extra recognize
+uv run --locked djlib --workspace ./demo-workspace init
+uv run --locked djlib --workspace ./demo-workspace ui
+```
+
+Choose **Library → Scan a music folder**. Use a small folder with known versions and BPM tags. From the checkout, start the same workspace again with the final command. To try a playlist in the terminal after scanning, run
+
+```sh
+uv run --locked djlib --workspace ./demo-workspace playlist "20 house tracks from 118 to 126 BPM, sorted by BPM"
+```
+
+The example works with the built-in rules. A locally installed Ollama model is optional for freer wording. See the [gig prep guide](GIG_PREP.md) for edit comparisons and USB checks.
 
 ## By hand, and on Windows
 
@@ -45,7 +65,7 @@ More music on another drive? `djlib init '/Volumes/DJ Drive/Music'` adds the fol
 
 ## Claude Code and Codex
 
-The installer adds the djlib plugin when Claude Code or Codex is installed. To add it yourself, run these and restart the app:
+The command above skips plugins. To add one, run the commands for your assistant and restart it.
 
 ```bash
 # Claude Code

@@ -2,6 +2,7 @@
 
 ## 0.1.0a24.dev3 (unreleased)
 
+- Preview crates by ascending or descending BPM without changing export order. Try tempo ranges in the public sample library.
 - Launch a local install from Finder, scan music folders and read rekordbox analysis from Library.
 - Listen to verified files, compare edits and save alternate versions in a separate crate while keeping the original requests intact.
 - Choose the native export drive on Mac. Freeze a gig, check both USBs and preview backups or merges from the browser.
@@ -41,14 +42,12 @@
 - A light-gray software interface: compact sans-serif controls, inset fields, muted status colours and small instrument readouts. It stays light regardless of OS appearance.
 - A public, read-only GitHub Pages preview uses the actual review-page frontend and generated demo fixtures. Download and device actions explain that they require the local app.
 - The five walkthroughs now focus on two real commands: check a tracklist, then inspect crate preparation. No help-screen detour or presentation framing.
-- Historical Claude coauthor trailers were removed from public branches/tags with backed-up, verified history rewrites. Future attribution remains disabled.
 
 ## 0.1.0a21
 
 - Missing tracks have separate Rip and optional Shop actions. `djlib rip` previews YouTube sources or downloads an explicitly selected video as MP3; completed set downloads recheck ownership. Existing `--fetch` also accepts `--rip`.
 - The review page uses Lattice-inspired paper/ink colours, sparse blue accents, square rules and mono labels.
 - Five GitHub previews now show the actual terminal without title cards or presentation framing.
-- Disable future Claude commit/PR attribution in the project settings.
 
 ## 0.1.0a20
 

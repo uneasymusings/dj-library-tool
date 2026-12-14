@@ -1,26 +1,12 @@
 # Contributing
 
-Start with [status](docs/STATUS.md), [architecture](docs/ARCHITECTURE.md), and the [product plan](PLAN.md). This is an experimental local engine; useful improvements should advance an actual DJ or assistant workflow.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    A[Claude Code / Codex + skill] --> B[MCP stdio]
-    C[CLI: terminal views or JSON] --> D[Authenticated loopback coordinator]
-    B --> D
-    C --> R[rekordbox via its menus, macOS]
-    D --> E[SQLite catalog + durable jobs]
-    D --> F[Background worker: scans, downloads, exports, analysis sync]
-    D --> G[Set identification: listens to one set at a time]
-    R --> U[USB stick: read back from export.pdb]
-```
-
-One coordinator owns a workspace and exits after 30 idle minutes when it was started implicitly. Recordings, immutable byte revisions, file locations and collection membership are separate entities, so a renamed or retagged file never silently changes a crate. Read the [architecture](docs/ARCHITECTURE.md), the [CLI/API contract](docs/CONTRACT.md), [coverage](docs/COVERAGE.md) and the [product plan](PLAN.md). The MCP server and skill are described in [agent setup](docs/AGENTS.md).
+Start with a tracklist, a small folder of music or a pair of test drives. In a pull request, describe what the DJ was trying to do, which step changed and how to reproduce the result.
 
 ## Development
 
-Requires Python 3.12+ and uv; FFmpeg/ffprobe for compressed audio; the optional `download` extra for yt-dlp. On Python 3.12, add `--extra recognize` for Shazam listening (shazamio), as the installer and CI's 3.12 jobs do; `uv run python scripts/check_recognition.py` checks it without asking Shazam anything.
+Use Python 3.12 or 3.13, uv and FFmpeg with ffprobe. On 3.12, add `--extra recognize` to install song recognition. See [local setup](docs/INSTALL.md#development-build) to try the browser UI.
+
+The browser and CLI use a local service backed by SQLite. See the [architecture](docs/ARCHITECTURE.md), [API contract](docs/CONTRACT.md), [test guide](docs/COVERAGE.md) and [roadmap](PLAN.md).
 
 ```bash
 git clone https://github.com/uneasymusings/dj-library-tool.git && cd dj-library-tool

@@ -2,9 +2,7 @@
 
 [Back to djlib](../../../README.md) · [Try the interactive demo](https://uneasymusings.github.io/dj-library-tool/preview/)
 
-The current gallery features **Avalon Emerson, Ben UFO, Four Tet, Floating Points and Skrillex**, captured with djlib **0.1.0a22**. Each clip runs the public CLI against an isolated library of original four-second tones, with labels from a selected published tracklist. Library ownership is illustrative. Saved BPM/key are unverified example annotations, not measured metadata for those songs.
-
-The two commands are real: check the text tracklist and read crate prep. CLI stdout fills a plain terminal viewport, replayed with readable pauses. No presentation frame, title cards or chapter bars are added. Rip and Shop are optional next steps. There is no help-screen interlude or live provider search. No fresh song recognition, source-audio download, native rekordbox import, USB export or CDJ playback occurs in these clips. The USB row remains unchecked.
+These five terminal clips use djlib 0.1.0a22 and short excerpts from published tracklists. Each one checks a set and opens its crate. The files are generated tones. Ownership, BPM and key are examples. The recordings show real command output, edited for pacing.
 
 | DJ | Selection source | What this demo shows |
 | --- | --- | --- |
@@ -16,15 +14,10 @@ The two commands are real: check the text tracklist and read crate prep. CLI std
 
 Selections are intentionally short and are not complete set tracklists. Four Tet's selection also uses the earlier recorded identification run documented in the [a20-tagged README](https://github.com/uneasymusings/dj-library-tool/blob/v0.1.0a20/README.md). Avalon uses published description entries preserved in the repository. Apple Music's `[Mixed]` suffixes are omitted. NTS timestamps behind supporter access are neither used nor inferred. NTS's spelling of Minnie Riperton and Source Direct's “Secret Liaisons” is corrected using [Apple Music](https://music.apple.com/us/song/1444020200) and [Source Direct's Bandcamp](https://sourcedirectmusic.bandcamp.com/album/secret-liaisons).
 
-GIFs loop inline in the README. The release's `gray-demo-*.mp4` downloads are higher-resolution silent videos with playback controls. The `*-poster.png` stills provide a static alternative. JetBrains Mono is used under the SIL Open Font License; its license and the [reproduction scripts](../../../scripts/showcase/README.md) are included.
-
-Earlier Caribou and Mura Masa GIFs remain historical a17 recordings and are not part of the current five-DJ gallery. The [a20 tag](https://github.com/uneasymusings/dj-library-tool/tree/v0.1.0a20/docs/images/demo) preserves the prior gallery and its captions.
-
-The browser walkthrough uses actual screenshots of the public GitHub Pages preview: the Four Tet set, optional Rip panel and crate-prep view. It is a paced sequence of captured states, not continuous device automation footage. The production frontend is unchanged apart from deferring startup for the read-only demo transport. All writes are blocked. Desktop and 390px phone-width checks covered panel visibility, Escape dismissal, optional store links and local-app instructions.
+The [video downloads](https://github.com/uneasymusings/dj-library-tool/releases/tag/v0.1.0a22) have playback controls. See the [reproduction scripts](../../../scripts/showcase/README.md) for recording details and the JetBrains Mono license.
 
 ## Watch the walkthroughs
 
-Follow **Avalon Emerson, Ben UFO, Four Tet, Floating Points, and Skrillex** through the actual terminal: **check the set → inspect the crate**. Real CLI output, edited for pacing, with a generated demo library and illustrative saved BPM/key.
 
 <p align="center">
   <a href="https://github.com/uneasymusings/dj-library-tool/releases/download/v0.1.0a22/gray-demo-avalon-emerson.mp4"><img src="avalon-emerson.gif" width="100%" alt="Avalon Emerson walkthrough: check an eight-track selection, distinguish owned records and another mix, find missing tracks, then inspect crate prep."></a>

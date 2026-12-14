@@ -1,13 +1,13 @@
 # Quick start
 
-From a set link or your Shazams to a USB stick, on one page. Every command here is safe to run again.
+Start with a tracklist, a set link or your Shazams. The USB transfer and smart playlist sections require the [development build](INSTALL.md#development-build).
 
 ## 1. Install
 
 In Terminal (Mac or Linux):
 
 ```bash
-curl -LsSf https://raw.githubusercontent.com/uneasymusings/dj-library-tool/main/install.sh | sh
+curl -LsSf https://raw.githubusercontent.com/uneasymusings/dj-library-tool/main/install.sh | DJLIB_PLUGIN=0 sh
 ```
 
 It asks where your music is (drag the folder in) and indexes it. Nothing is moved, renamed or retagged. Skipped that? Run `djlib init ~/Music && djlib scan`. Music on another drive? `djlib init '/Volumes/DJ Drive/Music'` adds it; then `djlib scan`. Windows: [Install](INSTALL.md).
