@@ -389,6 +389,7 @@ function closeTrackActions(except = null) {
 
 // Missing music has two deliberate actions. Opening either never downloads or opens a store.
 function acquireTrack(item, requestId, onDone) {
+  if (!localMode()) return null;
   const track = item.input || {};
   const shop = h("details", { class: "track-action" }, h("summary", null, "Shop"), storeLinksNode(item));
   const rip = h("details", { class: "track-action rip-action" });
@@ -590,7 +591,7 @@ function tally(counts) {
     ["owned", (counts.owned || 0) - check, "owned"],
     ["check", check, "to check"],
     ["maybe", counts.maybe || 0, "maybe yours"],
-    ["other", counts.other_mix || 0, "other mix"],
+    ["other", counts.other_mix || 0, counts.other_mix === 1 ? "other mix" : "other mixes"],
     ["missing", counts.missing || 0, "missing"],
     ["id", counts.ids || 0, counts.ids === 1 ? "ID" : "IDs"],
   ];
@@ -879,9 +880,9 @@ function libraryTable(tracks, { numbered = false, compare } = {}) {
         cell: (t) => readout(t.dj?.key, "key", t.dj?.key_source, t.dj?.key_verified),
         optional: dj("key"),
       },
-      { label: "Time", class: "num c-time", cell: (t) => duration(t.properties?.duration_seconds) },
-      { label: "Format", class: "muted c-format", cell: audioFormat },
-      { label: "File", class: "file c-file", cell: (t) => [
+      localMode() && { label: "Time", class: "num c-time", cell: (t) => duration(t.properties?.duration_seconds) },
+      localMode() && { label: "Format", class: "muted c-format", cell: audioFormat },
+      localMode() && { label: "File", class: "file c-file", cell: (t) => [
         fileTail(t.path || t.last_known_path),
         localMode() && t.asset_revision_id ? h("div", { class: "listen-actions" },
           h("button", { class: "small", type: "button", onclick: () => listenTo([t]) }, "Listen"),
@@ -1088,7 +1089,7 @@ function setRow(row, { twin = false } = {}) {
   const bar = h("div", { class: "strip compact loading-strip", "aria-hidden": "true" });
   const counts = h("p", { class: "tally" }, row.counts ? tally(row.counts) : null);
   // The list is newest first by when each set was last checked: a set checked again comes back on top.
-  const when = ago(row.updated_at || row.created_at);
+  const when = localMode() && ago(row.updated_at || row.created_at);
   const node = h("li", null,
     h("a", { class: "set", href },
       h("div", { class: "set-name" },
@@ -1540,7 +1541,7 @@ async function setsList() {
   const more = h("div");
   const view = h("section", null,
     pageHead("Sets", `${plural(first.total, "set")}, last checked first. Owned tracks are in a crate, in set order.`),
-    h("a", { class: "button primary import-link", href: "#/import" }, "Import playlist or tracklist"),
+    localMode() && h("a", { class: "button primary import-link", href: "#/import" }, "Import playlist or tracklist"),
     list, more);
   const names = new Map();
   const show = (reply) => {
@@ -1554,7 +1555,7 @@ async function setsList() {
         onclick: () => api("/requests", { params: { limit: 50, after: reply.next_cursor } })
           .then(show).catch((error) => more.replaceChildren(errorNotice(error))),
       }, "Load more")
-      : h("p", { class: "hint" }, "Check another set by importing a playlist or pasting a tracklist."));
+      : localMode() ? h("p", { class: "hint" }, "Check another set by importing a playlist or pasting a tracklist.") : "");
     eachLimited(rows, 4, (row) => row.fill());
   };
   show(first);
@@ -1652,7 +1653,7 @@ async function requestDetail(requestId) {
     ? h("a", { class: "button primary", href: crateHref(crate.collection_id) }, `Open crate (${plural(crate.tracks, "track")})`)
     : h("button", { type: "button", class: "primary", disabled: !ready },
       !ready ? "Build crate" : `${crate ? "Update" : "Build"} crate (${plural(ready, "track")})`);
-  const when = ago(ledger.updated_at || ledger.created_at);
+  const when = localMode() && ago(ledger.updated_at || ledger.created_at);
   view.append(h("div", { class: "set-head" },
     h("div", { class: "set-title" },
       h("p", { class: "meta" }, sourceBadge(source), plural(ledger.total_items, "track"), when ? ` · checked ${when}` : null),
@@ -1750,7 +1751,7 @@ async function requestDetail(requestId) {
   const sure = items.some((item) => UNSURE.has(sureOf(item)));
   const shazam = source?.kind === "shazam";
   const order = shazam ? newestFirst(items) : items;
-  const long = items.length > LONG_SET;
+  const long = items.length > LONG_SET || !localMode();
   const pick = (item) => {
     if (!rows.has(item)) {
       // A track the list hides: show it, then go there.
@@ -1900,7 +1901,7 @@ async function requestDetail(requestId) {
   if (long) {
     const kinds = new Map(FILTERS.map(([kind]) => [kind, 0]));
     for (const item of items) kinds.set(ownKind(item), kinds.get(ownKind(item)) + 1);
-    filter = ["missing", "maybe", "other"].find((kind) => kinds.get(kind)) || "all";
+    if (localMode()) filter = ["missing", "maybe", "other"].find((kind) => kinds.get(kind)) || "all";
     limit = PAGE_ROWS;
     for (const [kind, label] of FILTERS) {
       const amount = kind === "all" ? items.length : kinds.get(kind);
@@ -1928,7 +1929,7 @@ async function requestDetail(requestId) {
         { label: timed ? "Time" : "#", class: "c-time", cell: moment },
         { label: "Sure", class: "c-sure", cell: (item) => sureWord(sureOf(item)), optional: (item) => UNSURE.has(sureOf(item)) },
         { label: "Track", class: "c-track", cell: (item) => [trackCell(item, { timed, at: stamped }), audition(item)] },
-        { label: "Own", class: "c-own", cell: own },
+        { label: "Match", class: "c-own", cell: own },
       ],
       visible,
       {
@@ -1951,9 +1952,9 @@ async function requestDetail(requestId) {
   }
   render();
   view.append(tableSlot, moreSlot);
-  if (current) view.append(handoff(crate.collection_id));
+  if (current && localMode()) view.append(handoff(crate.collection_id));
   view.append(h("p", { class: "foot" },
-    "Matched to your files by exact artist, title and mix. Another mix is never swapped in.",
+    "Only matching versions go into the crate. Other mixes stay out unless you choose them locally.",
     shazam ? " Newest Shazams first." : null,
     sure ? " Lines marked likely or weak are worth a listen before you play them." : null));
   return view;
@@ -1967,7 +1968,58 @@ async function waitForJob(job) {
   return job;
 }
 
+// Keep the saved sequence intact for export. JS sort is stable, so ties stay in set order.
+function tempoView(tracks, order, min = 0, max = Infinity) {
+  if (order === "saved") return tracks;
+  const bpm = track => Number(track.dj?.bpm) || 0;
+  return tracks.filter(track => bpm(track) >= min && bpm(track) <= max).sort((a, b) => {
+    const left = bpm(a), right = bpm(b);
+    if (!left || !right) return Number(!left) - Number(!right);
+    return order === "up" ? left - right : right - left;
+  });
+}
+
+function tempoTable(tracks, { range = false } = {}) {
+  const tempos = [...new Set(tracks.map(track => Number(track.dj?.bpm)).filter(n => n > 0))].sort((a,b) => a-b);
+  if (!tempos.length) return libraryTable(tracks, { numbered: true });
+  const option = (value, label) => h("option", { value }, label);
+  const order = h("select", { onchange: render },
+    range ? null : option("saved", "Crate order"),
+    option("up", "BPM ↑ Low to high"), option("down", "BPM ↓ High to low"));
+  const bound = values => h("select", { onchange: render }, values.map(value => option(value, value)));
+  const min = bound(tempos), max = bound([...tempos].reverse());
+  const summary = h("p", { class: "hint", role: "status" });
+  const results = h("div");
+  function render() {
+    const from = range ? Number(min.value) : 0;
+    const to = range ? Number(max.value) : Infinity;
+    if (from > to) {
+      summary.textContent = "Choose a minimum BPM at or below the maximum.";
+      results.replaceChildren();
+      return;
+    }
+    const rows = tempoView(tracks, order.value, from, to);
+    const unknown = tracks.filter(track => !Number(track.dj?.bpm)).length;
+    summary.textContent = range
+      ? plural(rows.length, "track") + " in range" + (unknown ? " · " + unknown + " without BPM excluded" : "")
+      : order.value === "saved" ? "Saved order. Sort by BPM to compare tempos."
+        : "Preview only. Export keeps the saved order." + (unknown ? " Tracks without BPM appear last." : "");
+    results.replaceChildren(libraryTable(rows, { numbered: true }));
+  }
+  render();
+  return h("div", { class: "tempo" },
+    h("div", { class: "tempo-controls" },
+      range ? [h("label", null, "Min BPM ", min), h("label", null, "Max BPM ", max)] : null,
+      h("label", null, "Order ", order)), summary, results);
+}
+
 async function smartPlaylist() {
+  if (!localMode()) {
+    const { tracks } = await api("/library");
+    return h("section", null, crumb("#/collections", "Crates"),
+      pageHead("Build a BPM shortlist", "Choose a tempo range from the sample library. BPM and key are illustrative."),
+      tempoTable(tracks, { range: true }));
+  }
   const prompt = h("textarea", { id: "smart-prompt", rows: 3, required: true, maxlength: 2000,
     placeholder: "20 house tracks from 118 to 126 BPM, sorted by BPM" });
   const model = h("input", { id: "smart-model", maxlength: 128, placeholder: "Installed model name" });
@@ -2061,7 +2113,7 @@ async function smartPlaylist() {
 
 const collectionsList = listView({
   title: "Crates",
-  action: () => h("a", { class: "button primary import-link", href: "#/smart-playlist" }, "Make a smart playlist"),
+  action: () => h("a", { class: "button primary import-link", href: "#/smart-playlist" }, localMode() ? "Make a smart playlist" : "Filter by BPM"),
   subtitle: (total) => `${plural(total, "crate")}, newest first.`,
   path: "/collections",
   key: "collections",
@@ -2075,7 +2127,7 @@ const collectionsList = listView({
       label: "Tracks", class: "num c-count",
       cell: (row) => [row.track_count, h("span", { class: "unit" }, row.track_count === 1 ? " track" : " tracks")],
     },
-    { label: "Created", class: "c-date", cell: (row) => h("span", { class: "muted" }, ago(row.created_at)) },
+    { label: "Created", class: "c-date", optional: localMode, cell: (row) => h("span", { class: "muted" }, ago(row.created_at)) },
   ],
 });
 
@@ -2094,6 +2146,10 @@ async function collectionDetail(collectionId) {
     view.append(empty("This crate has no tracks."));
     return view;
   }
+  if (!localMode()) {
+    view.append(tempoTable(tracks), h("a", { class: "button", href: "#/smart-playlist" }, "Filter the library by BPM"));
+    return view;
+  }
   const short = shortId(collectionId);
   view.append(await crateWorkflow(collectionId));
   const commands = h("details", { class: "command-fallback" }, h("summary", null, "Terminal commands"));
@@ -2101,7 +2157,7 @@ async function collectionDetail(collectionId) {
     h("div", null, h("h2", null, "Put it in rekordbox"), copyable(commandText("rekordbox", "push", short))),
     h("div", null, h("h2", null, "Or straight onto your USB"), copyable(commandText("rekordbox", "usb", short)))));
   view.append(commands);
-  view.append(libraryTable(tracks, { numbered: true }));
+  view.append(tempoTable(tracks));
   return view;
 }
 

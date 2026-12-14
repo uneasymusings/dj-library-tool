@@ -11,12 +11,12 @@
 <meta property="og:description" content="Try an eight-track Four Tet example. See which edits make the crate with djlib, a free local tool for rekordbox DJs.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://uneasymusings.github.io/dj-library-tool/">
-<meta property="og:image" content="https://uneasymusings.github.io/dj-library-tool/images/review-page-gray-set.jpg">
+<meta property="og:image" content="https://uneasymusings.github.io/dj-library-tool/images/four-tet.png">
 <meta property="og:image:alt" content="djlib review of a Four Tet set with four matches, two other mixes and two missing tracks">
 <meta name="twitter:card" content="summary_large_image">
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#e7e7e3;color:#252622;font:17px/1.55 Arial,Helvetica,sans-serif}
+body{margin:0;background:#f4f3ed;color:#252622;font:17px/1.55 Arial,Helvetica,sans-serif}
 header,main,footer{width:min(1140px,90%);margin:auto}
 header,nav,footer,.actions,.controls{display:flex;align-items:center;gap:1.4rem;flex-wrap:wrap}
 header,footer,.controls{justify-content:space-between}
@@ -39,9 +39,9 @@ figure{margin:0;min-width:0}
 .console{background:#f7f7f4;border:1px solid #92948c;box-shadow:0 12px 32px #22231f12;border-radius:5px;overflow:hidden}
 .controls{background:#d5d6d0;padding:1rem;font-size:.81rem;gap:.25rem}
 .bar{display:flex;margin:1.15rem 1rem .7rem;gap:3px}
-.bar i{height:11px;flex:1;background:#517754}
-.bar i:nth-child(5),.bar i:nth-child(6){background:#a05345}
-.bar i:nth-child(n+7){background:#967339}
+.bar i{height:11px;flex:1;background:#337559}
+.bar i:nth-child(5),.bar i:nth-child(6){background:#bd4c30}
+.bar i:nth-child(n+7){background:#be8a33}
 .metrics{padding:0 1rem 1rem;display:flex;flex-wrap:wrap;gap:.9rem;font-size:.9rem;font-weight:600}
 .owned{color:#305b37}.other{color:#765012}.missing{color:#8a3527}
 table{border-collapse:collapse;width:100%;font-size:.9rem;line-height:1.35}
@@ -61,7 +61,7 @@ footer{border-top:1px solid #b3b4ad;padding:1.5rem 0 3rem}
 </style>
 </head>
 <body>
-<header><span class="brand">djlib</span><nav><a href="preview/">Demo</a><a href="#install">Install</a><a href="https://github.com/uneasymusings/dj-library-tool">GitHub ↗</a></nav></header>
+<header><span class="brand">djlib</span><nav><a href="preview/#/smart-playlist">Try BPM filters</a><a href="#install">Install</a><a href="https://github.com/uneasymusings/dj-library-tool">GitHub ↗</a></nav></header>
 <main>
 <section class="hero">
 <div>
@@ -74,14 +74,14 @@ footer{border-top:1px solid #b3b4ad;padding:1.5rem 0 3rem}
 <div class="console">
 <div class="controls"><strong>Four Tet / Lollapalooza 2024</strong><span>8 tracks</span></div>
 <div class="bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-<div class="metrics"><span class="owned">4 owned</span><span class="other">2 other mixes</span><span class="missing">2 missing</span></div>
+<div class="metrics"><span class="owned">4 owned</span><span class="missing">2 missing</span><span class="other">2 other mixes</span></div>
 <table aria-label="Three results from the sample library">
 <tr><td>02</td><td><b>Flight FM</b><span>Joy Orbison</span></td><td class="status owned">✓ Owned</td></tr>
 <tr><td>05</td><td><b>Hush</b><span>Borne &amp; Alexis B</span></td><td class="status missing">× Missing</td></tr>
 <tr><td>07</td><td><b>Goblin (Hamdi Edit)</b><span>Coki · Library has Goblin</span></td><td class="status other">≈ Other mix</td></tr>
 </table>
 </div>
-<figcaption>The sample library has the original “Goblin.” The Hamdi Edit stays out of the crate. <a href="preview/#/collections/collection_5356ed2eac8d4027b4c0b5406a1842c6">See the four matches →</a></figcaption>
+<figcaption>The sample library has the original “Goblin.” The Hamdi Edit stays out of the crate. <a href="preview/#/collections/collection_5356ed2eac8d4027b4c0b5406a1842c6">Sort the four matches by BPM →</a></figcaption>
 </figure>
 </section>
 <section class="steps" id="install">
@@ -89,13 +89,14 @@ footer{border-top:1px solid #b3b4ad;padding:1.5rem 0 3rem}
 <h2>Check your first three tracks</h2>
 <p>Start with a small folder you know well. The scan reads your music in place. Your catalog stays on your computer.</p>
 <p><a href="https://github.com/uneasymusings/dj-library-tool/blob/main/docs/INSTALL.md">Windows and manual setup ↗</a></p>
+<p>Want to build playlists by BPM or merge two USB libraries? These tools are available in the <a href="https://github.com/uneasymusings/dj-library-tool#development-build">development build</a>.</p>
 </div>
 <div>
 <ol>
 <li>On Mac or Linux, paste this into Terminal.
 <code id="command">curl -LsSf https://raw.githubusercontent.com/uneasymusings/dj-library-tool/main/install.sh | DJLIB_PLUGIN=0 sh</code>
 <button type="button" id="copy">Copy install command</button> <span id="copied" role="status"></span>
-<small>Installs djlib and dependencies, with assistant plugins skipped. <a href="https://github.com/uneasymusings/dj-library-tool/blob/main/install.sh">Read the installer</a></small></li>
+<small>Installs the published alpha (a23) and its dependencies. <a href="https://github.com/uneasymusings/dj-library-tool/blob/main/install.sh">Read the installer</a></small></li>
 <li>Choose your music folder. When the scan ends, run <strong>djlib ui</strong>. Choose <strong>Import playlist or tracklist</strong>.</li>
 <li>Paste three lines in <strong>Artist - Title (Mix)</strong> format. Include a different edit of a song you own. Preview, check against your music and open the set to build your crate.</li>
 </ol>

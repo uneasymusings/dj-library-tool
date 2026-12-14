@@ -76,15 +76,14 @@ def frontend():
         'are in the sample library, then open each crate in set order.">\n'
         '<meta property="og:title" content="Which edits made the crate? Try djlib">\n'
         '<meta property="og:image" content="https://uneasymusings.github.io/'
-        'dj-library-tool/images/review-page-gray-set.jpg">',
+        'dj-library-tool/images/four-tet.png">',
     )
+    page = page.replace('<html lang="en">', '<html lang="en" class="demo">')
     page = page.replace(
         '<main id="view"',
-        '<aside class="demo-notice">Read-only demo · Sample files and BPM/key. '
-        "Look for other mixes, then open the crate. "
-        '<a href="../#install">Check your own music</a> · '
-        '<a href="https://github.com/uneasymusings/dj-library-tool/issues/new?'
-        'template=first-crate.yml">Send feedback</a></aside>\n'
+        '<aside class="demo-notice"><span>Read-only demo · Sample library, BPM and keys</span>'
+        '<a href="#/smart-playlist">Filter by BPM</a>'
+        '<a href="../#install">Use my music →</a></aside>\n'
         '<main id="view"',
     )
     page = page.replace(

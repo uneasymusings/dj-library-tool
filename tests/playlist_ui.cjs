@@ -189,6 +189,23 @@ vm.runInContext(`
     await set.querySelectorAll("form")[0].handlers.submit({preventDefault(){}});
     if (custom.revision !== 3 || custom.alternates.item2 !== "two" ||
         location.hash !== "#/collections/my-edits") throw Error("Wrong alternate saved");
+    state.token = "public-demo-only";
+    const samples = [126, null, 124, 126, 130].map((bpm, i) => ({ title: "Tune " + i, dj: {bpm} }));
+    const positions = rows => rows.map(row => samples.indexOf(row)).join();
+    if (positions(tempoView(samples, "up")) !== "2,0,3,4,1" ||
+        positions(tempoView(samples, "down")) !== "4,0,3,2,1" ||
+        positions(tempoView(samples, "up", 124, 126)) !== "2,0,3" ||
+        samples[0].dj.bpm !== 126 || samples[1].dj.bpm !== null) throw Error("Tempo order or range changed");
+    api = async () => ({tracks:samples});
+    const demo = await smartPlaylist();
+    const [min, max] = demo.querySelectorAll("select");
+    min.value = "126";
+    max.value = "126";
+    max.handlers.change();
+    if (demo.querySelectorAll("tbody")[0].children.length !== 2 || textOf(demo).includes("File")) throw Error("Wrong demo results");
+    min.value = "130";
+    min.handlers.change();
+    if (demo.querySelectorAll("tbody").length) throw Error("Inverted range left stale results");
     return "passed";
   })();
 `, context);

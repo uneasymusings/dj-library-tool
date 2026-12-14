@@ -668,7 +668,53 @@ tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--panel) 65%, v
 .track-action summary { color: var(--text); }
 .track-action[open] > summary { color: var(--accent-text); }
 .sets { border-radius: 2px; }
-.demo-notice { margin: 0; padding: 7px 24px; background: var(--head); border-bottom: 1px solid var(--line-strong); color: var(--muted); font: 11px/1.5 var(--mono); }
+.tempo { margin: 24px 0; }
+.tempo-controls { display: flex; gap: 12px 20px; flex-wrap: wrap; }
+.tempo-controls label { display: flex; align-items: center; gap: 8px; font-weight: bold; }
+.tempo-controls select { font: 14px var(--sans); min-height: 40px; padding: 6px 10px; color: var(--text); border: 1px solid var(--line-strong); background: var(--panel); }
+
+/* A narrower reading width for the public tracklist, without local file controls. */
+.demo {
+  --bg: #f4f3ed;
+  --panel: #fffef9;
+  --head: #eae9e1;
+  --line: #d9d8d0;
+  --line-strong: #b8b7ad;
+  --text: #20221f;
+  --muted: #54564f;
+  --own: #337559;
+  --miss: #bd4c30;
+  --other: #be8a33;
+}
+.demo body { font-size: 15px; }
+.demo .bar-inner, .demo main, .demo-notice { max-width: 1040px; }
+.demo .bar-inner { justify-content: space-between; gap: 8px; }
+.demo-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; margin: auto; padding: 12px 24px; color: var(--muted); font: 13px/1.5 var(--sans); }
+.demo-notice span { margin-right: auto; }
+.demo-notice a { color: var(--accent-text); text-underline-offset: 3px; }
+.demo .set-title h1, .demo h1 { font-size: clamp(24px, 3vw, 34px); letter-spacing: -.035em; }
+.demo .set-title { flex-basis: 26rem; }
+.demo .name { font-size: 16px; }
+.demo .own-note { font-size: 13px; }
+.demo .primary { background: var(--text); color: var(--panel); box-shadow: none; min-height: 42px; padding-inline: 18px; }
+.demo .primary:hover { background: var(--accent-text); }
+.demo .table-wrap { border-color: var(--line); }
+.demo .t-set td { background: transparent; }
+.demo .filters button { min-height: 34px; }
+@media (min-width: 641px) {
+  .demo .t-set td { padding-block: 13px; }
+  .demo .pill { font-size: 14px; font-weight: 600; }
+}
+@media (max-width: 640px) {
+  .demo-notice span { flex-basis: 100%; }
+  .demo .tabs { gap: 2px; }
+  .demo .tabs a { padding-inline: 7px; }
+  .demo .tally.big { gap: 4px 12px; font-size: 12px; }
+  .demo .tally.big b { font-size: 16px; }
+  .demo .filters button { flex: 1 0 40%; }
+  .demo .pill { width: auto; font-size: 12px; }
+  .demo .pill .l { position: static; width: auto; height: auto; clip-path: none; }
+}
 @media (max-width: 640px) {
   button, .button, .track-action summary { min-height: 36px; }
   .tabs a { padding: 7px 10px; }
